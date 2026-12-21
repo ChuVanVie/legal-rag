@@ -1,0 +1,23 @@
+id: E25
+name: E26 với reranker lớn BAAI/bge-reranker-v2-m3 (chấm trên Colab)
+hypothesis: Reranker lớn (XLM-R large, huấn luyện trên dữ liệu đa ngôn ngữ đa dạng hơn mMARCO dịch máy) sẽ hiểu văn bản luật tốt hơn model nhẹ của E26. Chỉ đổi model, giữ nguyên độ sâu 20 và cửa sổ.
+compare_to: E26
+latency_n: 3
+retriever:
+  type: rerank
+  model: BAAI/bge-reranker-v2-m3
+  cache_only: true
+  depth: 20
+  max_len: 512
+  mode: windows
+  win_words: 350  # 350 âm tiết × 1,15 token + câu hỏi ≤ 48 + tiêu đề ≈ 45 < 512
+  win_overlap: 50
+  base:
+    type: hybrid
+    method: weighted
+    norm: zscore
+    weights: [0.5, 0.5]
+    depth: 100
+    components:
+      - {type: bm25, tokenizer: pyvi, k1: 0.6, b: 0.9}
+      - {type: dense, model: intfloat/multilingual-e5-small, mode: windows, max_len: 512}

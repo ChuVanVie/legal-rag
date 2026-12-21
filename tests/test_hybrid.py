@@ -39,3 +39,19 @@ class Fake:
 def test_hybrid_retriever():
     h = HybridRetriever([Fake(BM25), Fake(DENSE)], method="rrf")
     assert [d for d, _ in h.search("q", 2)] == ["A", "C"]
+
+
+def test_rrf_co_trong_so():
+    out = dict(rrf([BM25, DENSE], k_rrf=60, weights=[2.0, 1.0]))
+    assert out["A"] == pytest.approx(2 / 61 + 1 / 62)
+    assert out["D"] == pytest.approx(1 / 63)
+
+
+def test_weighted_zscore():
+    out = dict(weighted([BM25, DENSE], [1.0, 0.0], norm="zscore"))
+    vals = [12.0, 10.0, 3.0]
+    mean = sum(vals) / 3
+    std = (sum((v - mean) ** 2 for v in vals) / 3) ** 0.5
+    assert out["A"] == pytest.approx((12 - mean) / std)
+    # D vắng mặt ở BM25: nhận điểm thấp nhất của danh sách BM25 (điểm của C)
+    assert out["D"] == pytest.approx((3 - mean) / std)

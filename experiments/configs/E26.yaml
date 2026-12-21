@@ -1,0 +1,22 @@
+id: E26
+name: E21 + chấm từng cửa sổ của điều dài (MaxP, 350 âm tiết, chồng lấn 50)
+hypothesis: E21 thua vì cross-encoder cắt điều dài ở 512 token (câu có đáp án dài -9.4 R@5, câu ngắn +3.8). Chấm thêm từng cửa sổ của điều dài rồi lấy điểm cao nhất sẽ giữ được phần +3.8 mà không mất phần điều dài, giống E11 so với E10.
+compare_to: E21
+latency_n: 20
+retriever:
+  type: rerank
+  model: cross-encoder/mmarco-mMiniLMv2-L12-H384-v1
+  depth: 20
+  max_len: 512
+  mode: windows
+  win_words: 350  # 350 âm tiết × 1,15 token + câu hỏi ≤ 48 + tiêu đề ≈ 45 < 512
+  win_overlap: 50
+  base:
+    type: hybrid
+    method: weighted
+    norm: zscore
+    weights: [0.5, 0.5]
+    depth: 100
+    components:
+      - {type: bm25, tokenizer: pyvi, k1: 0.6, b: 0.9}
+      - {type: dense, model: intfloat/multilingual-e5-small, mode: windows, max_len: 512}

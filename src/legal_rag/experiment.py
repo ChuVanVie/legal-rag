@@ -53,6 +53,20 @@ class HybridConfig(BaseModel):
     depth: int = 100  # số ứng viên lấy từ mỗi retriever
     k_rrf: int = 60
     weights: list[float] | None = None
+    norm: Literal["minmax", "zscore"] = "minmax"  # chỉ dùng với method=weighted
+
+
+class RerankConfig(BaseModel):
+    type: Literal["rerank"] = "rerank"
+    base: Annotated[BM25Config | DenseConfig | HybridConfig, Field(discriminator="type")]
+    model: str = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
+    depth: int = 20  # số ứng viên đưa vào cross-encoder
+    max_len: int = 512
+    batch_size: int = 16
+    cache_only: bool = False  # True với model chỉ chấm được trên Colab
+    mode: Literal["truncate", "windows"] = "truncate"
+    win_words: int = 250  # độ dài cửa sổ (âm tiết) khi mode=windows
+    win_overlap: int = 50
 
 
 class ExperimentConfig(BaseModel):
@@ -61,7 +75,8 @@ class ExperimentConfig(BaseModel):
     hypothesis: str = ""
     compare_to: str | None = None  # id thí nghiệm tham chiếu (cùng split)
     drop_aliases: bool = True
-    retriever: BM25Config | DenseConfig | HybridConfig = Field(discriminator="type")
+    retriever: BM25Config | DenseConfig | HybridConfig | RerankConfig = Field(discriminator="type")
+    latency_n: int | None = None  # đo độ trễ trên n câu đầu (None: cả tập); dùng cho cấu hình chậm
 
 
 def build_retriever(cfg: ExperimentConfig, corpus: dict[str, D.Article]):
@@ -69,11 +84,16 @@ def build_retriever(cfg: ExperimentConfig, corpus: dict[str, D.Article]):
 
 
 def _build(r, corpus: dict[str, D.Article]):
+    if r.type == "rerank":
+        from legal_rag.rerank import RerankRetriever
+        return RerankRetriever(_build(r.base, corpus), corpus, r.model, depth=r.depth, max_len=r.max_len,
+                               batch_size=r.batch_size, cache_only=r.cache_only,
+                               mode=r.mode, win_words=r.win_words, win_overlap=r.win_overlap)
     if r.type == "hybrid":
         from legal_rag.retrievers.hybrid import HybridRetriever
 
         return HybridRetriever([_build(c, corpus) for c in r.components], method=r.method,
-                               depth=r.depth, k_rrf=r.k_rrf, weights=r.weights)
+                               depth=r.depth, k_rrf=r.k_rrf, weights=r.weights, norm=r.norm)
     if r.type == "bm25":
         from legal_rag.retrievers.bm25 import BM25Retriever
 
@@ -126,7 +146,7 @@ def run_experiment(cfg: ExperimentConfig, split: str, retriever=None, save: bool
 
     # độ trễ: từng câu một, như khi phục vụ người dùng thật
     lat = []
-    for q in qids:
+    for q in qids[: cfg.latency_n]:
         t = time.perf_counter()
         retriever.search(queries[q], TOP_K)
         lat.append((time.perf_counter() - t) * 1000)
@@ -136,7 +156,8 @@ def run_experiment(cfg: ExperimentConfig, split: str, retriever=None, save: bool
     out = {
         "id": cfg.id, "split": split, "n_queries": len(qids),
         "metrics": {k: round(v, 4) for k, v in metrics.items()},
-        "latency_ms": {"p50": round(statistics.median(lat), 2), "p95": round(lat[int(0.95 * len(lat)) - 1], 2)},
+        "latency_ms": {"p50": round(statistics.median(lat), 2), "p95": round(lat[max(int(0.95 * len(lat)) - 1, 0)], 2),
+                       "n": len(lat)},
         "build_s": round(build_s, 1),
         "ranx_max_abs_diff": max(ranx_check(run, qrels, metrics).values()),
     }

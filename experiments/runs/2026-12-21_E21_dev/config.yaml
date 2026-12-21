@@ -1,0 +1,40 @@
+id: E21
+name: E24 + rerank top 20 bằng cross-encoder nhẹ (mmarco-mMiniLMv2-L12, 512 token)
+hypothesis: Cross-encoder đọc câu hỏi và điều luật cùng lúc nên phân biệt được các
+  điều "na ná nhau" (L8, câu hỏi định nghĩa) mà bi-encoder không phân biệt được. Top
+  20 của E24 đã chứa đáp án ở 94,9% số câu, nên R@5 còn nhiều chỗ để tăng. Rủi ro
+  là model nhẹ, huấn luyện trên mMARCO (câu hỏi tìm kiếm web dịch máy), có thể không
+  hiểu văn bản luật.
+compare_to: E24
+drop_aliases: true
+retriever:
+  type: rerank
+  base:
+    type: hybrid
+    components:
+    - type: bm25
+      tokenizer: pyvi
+      k1: 0.6
+      b: 0.9
+      stopword_df: null
+      strip_query: false
+    - type: dense
+      model: intfloat/multilingual-e5-small
+      mode: windows
+      max_len: 512
+      backend: numpy
+    method: weighted
+    depth: 100
+    k_rrf: 60
+    weights:
+    - 0.5
+    - 0.5
+    norm: zscore
+  model: cross-encoder/mmarco-mMiniLMv2-L12-H384-v1
+  depth: 20
+  max_len: 512
+  batch_size: 16
+  cache_only: false
+latency_n: 20
+split: dev
+data_revision: 12d76d4d04b94ceada970fcfbe7fec20bfa97389
