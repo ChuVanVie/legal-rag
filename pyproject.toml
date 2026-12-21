@@ -1,0 +1,26 @@
+[project]
+name = "legal-rag"
+version = "0.1.0"
+description = "Hỏi đáp pháp luật tiếng Việt bằng RAG (dự án học)"
+authors = [
+    { name = "Viet Chu", email = "vietchu@embermax.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "huggingface-hub>=2.8.0",
+    "matplotlib>=3.11.2",
+    "pandas>=3.1.2",
+    "pyarrow>=26.0.1",
+    "pyvi>=0.1.1",
+    "transformers>=5.27.1",
+]
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "ipykernel>=7.4.0",
+    "jupyter>=1.1.1",
+]

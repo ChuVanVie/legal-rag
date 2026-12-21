@@ -1,0 +1,13 @@
+# dữ liệu tải về, không commit — trừ danh sách id của các split (nhỏ, cần cố định)
+data/*
+!data/processed/
+data/processed/*
+!data/processed/splits/
+# môi trường
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+# kết quả nặng (embedding, run lớn)
+*.npy
+.env
