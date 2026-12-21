@@ -102,6 +102,7 @@ trong top 5) và gán cho mỗi câu một loại lỗi:
 | L5 | Câu hỏi cần suy luận | Phải kết hợp nhiều điều luật |
 | L6 | Câu hỏi mơ hồ | Chính mình đọc cũng không chắc đáp án |
 | L7 | Nhãn có vấn đề | Kết quả hệ thống trả về có vẻ đúng nhưng không có trong qrels |
+| L8 | Điều tổng quát lấn át *(thêm ở giai đoạn 1)* | "Điều 1. Phạm vi điều chỉnh", "Điều 2. Đối tượng áp dụng", "Giải thích từ ngữ" của đúng văn bản đứng trên điều đúng, vì chúng tóm tắt cả văn bản nên chứa đủ từ khoá |
 
 Đếm số câu theo từng loại để biết **lỗi nào phổ biến nhất**, rồi chọn kỹ thuật tiếp theo
 để sửa đúng lỗi đó. Ví dụ: nhiều lỗi L1 thì thử dense hoặc viết lại câu hỏi; nhiều lỗi

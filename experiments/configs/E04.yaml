@@ -1,0 +1,5 @@
+id: E04
+name: BM25 + pyvi, k1=0.6 b=0.9 (dò trên dev)
+hypothesis: Kho có nhiều điều cực dài chứa gần như mọi từ. Bão hoà tf sớm (k1 thấp) và phạt độ dài mạnh (b cao) sẽ giúp điều ngắn, đúng trọng tâm nổi lên.
+compare_to: E01
+retriever: {type: bm25, tokenizer: pyvi, k1: 0.6, b: 0.9}

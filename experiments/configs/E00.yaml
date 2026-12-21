@@ -1,0 +1,4 @@
+id: E00
+name: BM25, tách theo âm tiết
+hypothesis: Baseline đơn giản nhất. Câu hỏi dùng nhiều từ giống điều luật (trung vị 83% âm tiết) nên kỳ vọng R@5 đã khá cao.
+retriever: {type: bm25, tokenizer: syllable, k1: 1.5, b: 0.75}

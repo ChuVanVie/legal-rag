@@ -1,0 +1,27 @@
+{
+  "id": "E04raw",
+  "split": "dev",
+  "n_queries": 482,
+  "metrics": {
+    "recall@1": 0.5622,
+    "recall@5": 0.8102,
+    "recall@10": 0.8724,
+    "recall@50": 0.9357,
+    "recall@100": 0.9523,
+    "mrr@10": 0.6731,
+    "ndcg@10": 0.7194
+  },
+  "latency_ms": {
+    "p50": 1.17,
+    "p95": 2.07
+  },
+  "build_s": 9.9,
+  "ranx_max_abs_diff": 1.1102230246251565e-16,
+  "compare": {
+    "to": "E04",
+    "delta_recall@5": -0.0041,
+    "p_value": 0.4882,
+    "wins": 0,
+    "losses": 2
+  }
+}

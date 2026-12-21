@@ -1,0 +1,153 @@
+"""Chạy một thí nghiệm retrieval và lưu kết quả (docs/03-danh-gia.md mục A4).
+
+    uv run python -m legal_rag.experiment experiments/configs/E01.yaml            # dev
+    uv run python -m legal_rag.experiment experiments/configs/E01.yaml --split test
+
+Kết quả ở experiments/runs/<ngày>_<id>_<split>/:
+    config.yaml   cấu hình + phiên bản dữ liệu
+    run.json      top 100 cho từng câu hỏi (không commit, để phân tích lại)
+    metrics.json  metric, độ trễ, so sánh với thí nghiệm tham chiếu
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import statistics
+import time
+from pathlib import Path
+from typing import Literal
+
+import yaml
+from pydantic import BaseModel
+
+from legal_rag import data as D
+from legal_rag import evaluate as E
+
+RUNS_DIR = D.ROOT / "experiments" / "runs"
+TOP_K = 100
+
+
+class BM25Config(BaseModel):
+    type: Literal["bm25"] = "bm25"
+    tokenizer: Literal["syllable", "pyvi", "pyvi_syl"] = "pyvi"
+    k1: float = 1.5
+    b: float = 0.75
+    stopword_df: float | None = None
+    strip_query: bool = False
+
+
+class ExperimentConfig(BaseModel):
+    id: str
+    name: str
+    hypothesis: str = ""
+    compare_to: str | None = None  # id thí nghiệm tham chiếu (cùng split)
+    drop_aliases: bool = True
+    retriever: BM25Config
+
+
+def build_retriever(cfg: ExperimentConfig, corpus: dict[str, D.Article]):
+    r = cfg.retriever
+    if r.type == "bm25":
+        from legal_rag.retrievers.bm25 import BM25Retriever
+
+        return BM25Retriever(
+            corpus, tokenizer=r.tokenizer, k1=r.k1, b=r.b,
+            stopword_df=r.stopword_df, strip_query=r.strip_query,
+        )
+    raise ValueError(r.type)
+
+
+def ranx_check(run: E.Run, qrels: E.Qrels, mine: dict[str, float]) -> dict[str, float]:
+    """Tính lại bằng ranx, trả về chênh lệch lớn nhất so với hàm tự viết."""
+    import warnings
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        from ranx import Qrels, Run, evaluate
+
+    # điểm theo thứ hạng để ranx giữ đúng thứ tự khi hai điều luật bằng điểm
+    rrun = Run({q: {d: float(len(ds) - i) for i, d in enumerate(ds)} for q, ds in run.items() if ds})
+    theirs = evaluate(Qrels(qrels), rrun, list(mine))
+    return {m: abs(mine[m] - float(theirs[m])) for m in mine}
+
+
+def latest_run_dir(exp_id: str, split: str) -> Path | None:
+    dirs = sorted(RUNS_DIR.glob(f"*_{exp_id}_{split}"))
+    return dirs[-1] if dirs else None
+
+
+def load_run(run_dir: Path) -> E.Run:
+    return json.loads((run_dir / "run.json").read_text(encoding="utf-8"))
+
+
+def run_experiment(cfg: ExperimentConfig, split: str, retriever=None, save: bool = True) -> dict:
+    corpus = D.load_corpus(drop_aliases=cfg.drop_aliases)
+    queries, qrels = D.load_queries(split), D.load_qrels(split)
+
+    t0 = time.perf_counter()
+    if retriever is None:
+        retriever = build_retriever(cfg, corpus)
+    build_s = time.perf_counter() - t0
+
+    qids = list(queries)
+    results = retriever.search_many([queries[q] for q in qids], TOP_K)
+    run = {q: [d for d, _ in res] for q, res in zip(qids, results)}
+
+    # độ trễ: từng câu một, như khi phục vụ người dùng thật
+    lat = []
+    for q in qids:
+        t = time.perf_counter()
+        retriever.search(queries[q], TOP_K)
+        lat.append((time.perf_counter() - t) * 1000)
+    lat.sort()
+
+    metrics = E.evaluate(run, qrels)
+    out = {
+        "id": cfg.id, "split": split, "n_queries": len(qids),
+        "metrics": {k: round(v, 4) for k, v in metrics.items()},
+        "latency_ms": {"p50": round(statistics.median(lat), 2), "p95": round(lat[int(0.95 * len(lat)) - 1], 2)},
+        "build_s": round(build_s, 1),
+        "ranx_max_abs_diff": max(ranx_check(run, qrels, metrics).values()),
+    }
+
+    if cfg.compare_to and (ref_dir := latest_run_dir(cfg.compare_to, split)):
+        ref = load_run(ref_dir)
+        a = E.per_query(run, qrels, "recall@5")
+        b = E.per_query(ref, qrels, "recall@5")
+        out["compare"] = {
+            "to": cfg.compare_to,
+            "delta_recall@5": round(sum(a.values()) / len(a) - sum(b.values()) / len(b), 4),
+            "p_value": round(E.randomization_test(a, b), 4),
+            "wins": sum(a[q] > b[q] for q in a), "losses": sum(a[q] < b[q] for q in a),
+        }
+
+    if save:
+        d = RUNS_DIR / f"{dt.date.today():%Y-%m-%d}_{cfg.id}_{split}"
+        d.mkdir(parents=True, exist_ok=True)
+        conf = cfg.model_dump() | {"split": split, "data_revision": (D.RAW_DIR / "REVISION").read_text().strip()}
+        (d / "config.yaml").write_text(yaml.safe_dump(conf, allow_unicode=True, sort_keys=False), encoding="utf-8")
+        (d / "run.json").write_text(json.dumps(run, ensure_ascii=False), encoding="utf-8")
+        (d / "metrics.json").write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
+        out["dir"] = str(d.relative_to(D.ROOT))
+    return out
+
+
+def load_config(path: str | Path) -> ExperimentConfig:
+    return ExperimentConfig(**yaml.safe_load(Path(path).read_text(encoding="utf-8")))
+
+
+def main() -> None:
+    p = argparse.ArgumentParser()
+    p.add_argument("config")
+    p.add_argument("--split", default="dev", choices=["train", "dev", "test"])
+    p.add_argument("--yes-test", action="store_true", help="xác nhận chạy trên test")
+    args = p.parse_args()
+    if args.split == "test" and not args.yes_test:
+        raise SystemExit("Chạy trên test cần thêm --yes-test. Chỉ chạy test với cấu hình đã chốt (docs/03 A4).")
+    print(json.dumps(run_experiment(load_config(args.config), args.split), ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()

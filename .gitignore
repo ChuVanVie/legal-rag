@@ -11,3 +11,6 @@ __pycache__/
 # kết quả nặng (embedding, run lớn)
 *.npy
 .env
+
+# kết quả chạy nặng, giữ lại config.yaml + metrics.json
+experiments/runs/*/run.json

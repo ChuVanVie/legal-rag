@@ -1,0 +1,27 @@
+{
+  "id": "E02",
+  "split": "dev",
+  "n_queries": 482,
+  "metrics": {
+    "recall@1": 0.555,
+    "recall@5": 0.7842,
+    "recall@10": 0.8434,
+    "recall@50": 0.9419,
+    "recall@100": 0.9606,
+    "mrr@10": 0.6576,
+    "ndcg@10": 0.7002
+  },
+  "latency_ms": {
+    "p50": 0.82,
+    "p95": 2.65
+  },
+  "build_s": 10.1,
+  "ranx_max_abs_diff": 1.1102230246251565e-16,
+  "compare": {
+    "to": "E01",
+    "delta_recall@5": -0.0135,
+    "p_value": 0.1153,
+    "wins": 4,
+    "losses": 11
+  }
+}

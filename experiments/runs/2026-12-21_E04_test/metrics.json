@@ -1,0 +1,20 @@
+{
+  "id": "E04",
+  "split": "test",
+  "n_queries": 788,
+  "metrics": {
+    "recall@1": 0.4956,
+    "recall@5": 0.7893,
+    "recall@10": 0.8623,
+    "recall@50": 0.9556,
+    "recall@100": 0.9695,
+    "mrr@10": 0.6206,
+    "ndcg@10": 0.6789
+  },
+  "latency_ms": {
+    "p50": 1.07,
+    "p95": 1.87
+  },
+  "build_s": 9.9,
+  "ranx_max_abs_diff": 0.0
+}

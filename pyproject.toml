@@ -7,11 +7,15 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
+    "bm25s>=0.3.17",
     "huggingface-hub>=2.8.0",
     "matplotlib>=3.11.2",
     "pandas>=3.1.2",
     "pyarrow>=26.0.1",
+    "pydantic>=2.14.4",
     "pyvi>=0.1.1",
+    "pyyaml>=6.0.5",
+    "ranx>=0.3.21",
     "transformers>=5.27.1",
 ]
 
@@ -23,4 +27,5 @@ build-backend = "uv_build"
 dev = [
     "ipykernel>=7.4.0",
     "jupyter>=1.1.1",
+    "pytest>=9.2.0",
 ]

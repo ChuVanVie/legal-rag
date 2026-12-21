@@ -1,0 +1,5 @@
+id: E01
+name: BM25 + pyvi
+hypothesis: Gom âm tiết thành từ ("lao_động") làm khớp chính xác hơn, tăng R@5.
+compare_to: E00
+retriever: {type: bm25, tokenizer: pyvi, k1: 1.5, b: 0.75}

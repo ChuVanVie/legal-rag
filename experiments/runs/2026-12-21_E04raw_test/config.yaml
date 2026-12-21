@@ -1,0 +1,14 @@
+id: E04raw
+name: E04 trên corpus gốc (giữ 490 điều alias) — để so với MTEB
+hypothesis: Giữ alias làm R@5 giảm nhẹ vì bản alias chiếm chỗ trong top 5.
+compare_to: E04
+drop_aliases: false
+retriever:
+  type: bm25
+  tokenizer: pyvi
+  k1: 0.6
+  b: 0.9
+  stopword_df: null
+  strip_query: false
+split: test
+data_revision: 12d76d4d04b94ceada970fcfbe7fec20bfa97389

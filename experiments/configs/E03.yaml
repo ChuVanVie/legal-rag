@@ -1,0 +1,5 @@
+id: E03
+name: BM25 + pyvi + bỏ cụm "được quy định như thế nào" ở cuối câu hỏi
+hypothesis: 37% câu hỏi có cụm này. "quy_định" không mang thông tin nhưng vẫn cộng điểm cho các điều có chữ "quy định", nên bỏ đi sẽ tăng R@5.
+compare_to: E01
+retriever: {type: bm25, tokenizer: pyvi, k1: 1.5, b: 0.75, strip_query: true}
