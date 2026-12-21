@@ -1,0 +1,5 @@
+id: E11
+name: Dense e5-small, thêm cửa sổ cho phần bị cắt (MaxP)
+hypothesis: 25,8% đáp án dài hơn 512 token. Thêm cửa sổ cho phần đuôi sẽ cứu được các câu có nội dung liên quan nằm cuối điều (L3), nên R@5 tăng so với E10.
+compare_to: E10
+retriever: {type: dense, model: intfloat/multilingual-e5-small, mode: windows, max_len: 512}

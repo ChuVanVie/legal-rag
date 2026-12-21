@@ -1,0 +1,11 @@
+id: E23
+name: Hybrid cộng điểm có trọng số (min-max), BM25 E04 + dense E11, 0.5/0.5
+hypothesis: Cộng điểm đã chuẩn hoá giữ được độ chênh điểm mà RRF bỏ đi, nên có thể nhỉnh hơn RRF ở trọng số cân bằng.
+compare_to: E22
+retriever:
+  type: hybrid
+  method: weighted
+  weights: [0.5, 0.5]
+  components:
+    - {type: bm25, tokenizer: pyvi, k1: 0.6, b: 0.9}
+    - {type: dense, model: intfloat/multilingual-e5-small, mode: windows, max_len: 512}

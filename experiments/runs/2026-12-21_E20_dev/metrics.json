@@ -1,0 +1,27 @@
+{
+  "id": "E20",
+  "split": "dev",
+  "n_queries": 482,
+  "metrics": {
+    "recall@1": 0.584,
+    "recall@5": 0.8434,
+    "recall@10": 0.8869,
+    "recall@50": 0.9658,
+    "recall@100": 0.973,
+    "mrr@10": 0.6993,
+    "ndcg@10": 0.7445
+  },
+  "latency_ms": {
+    "p50": 28.95,
+    "p95": 39.11
+  },
+  "build_s": 24.9,
+  "ranx_max_abs_diff": 0.0,
+  "compare": {
+    "to": "E04",
+    "delta_recall@5": 0.029,
+    "p_value": 0.0584,
+    "wins": 34,
+    "losses": 20
+  }
+}

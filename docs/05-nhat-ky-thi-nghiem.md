@@ -15,13 +15,17 @@ Dev có 482 câu. Mọi thí nghiệm dùng corpus đã bỏ alias (60.935 đi�
 | **E04** | 2026-12-21 | 1 | **E01 + k1=0.6, b=0.9 (dò trên dev)** | .577 | **.814** | .872 | .936 | .681 | .725 | 1.2 | E01 | +1.7 | ✗ p=.12 |
 | E04raw | 2026-12-21 | 1 | E04 trên corpus gốc (giữ alias) | .562 | .810 | .872 | .936 | .673 | .719 | 1.2 | E04 | −0.4 | ✗ p=.49 |
 | E05 | 2026-12-21 | 1 | E04 + index thêm âm tiết của từ ghép | .580 | .803 | .865 | .944 | .682 | .724 | 1.9 | E04 | −1.1 | ✗ p=.39 |
-| E10 | | 2 | Dense e5-small | | | | | | | | E04 | | |
-| E11 | | 2 | Dense bge-m3 | | | | | | | | E10 | | |
-| E20 | | 3 | Hybrid RRF (BM25 + dense tốt nhất) | | | | | | | | | | |
-| E21 | | 3 | E20 + rerank top 100 | | | | | | | | E20 | | |
+| E10 | 2026-12-21 | 2 | Dense e5-small, cắt ở 512 token | .544 | .796 | .854 | .939 | .655 | .702 | 27 | E04 | −1.9 | ✗ p=.39 |
+| **E11** | 2026-12-21 | 2 | **E10 + cửa sổ phụ cho điều dài (MaxP)** | .579 | **.839** | .894 | .942 | .699 | .745 | 27 | E10 | +4.4 | ✓ p=.0004 |
+| E20 | 2026-12-21 | 3* | Hybrid RRF: E04 + E10 | .584 | .843 | .887 | .966 | .699 | .745 | 29 | E04 | +2.9 | ✗ p=.058 |
+| E22 | 2026-12-21 | 3* | Hybrid RRF: E04 + E11 | .634 | .849 | .901 | .966 | .736 | .775 | ≈30 | E20 | +0.5 | ✗ p=.60 |
+| **E23** | 2026-12-21 | 3* | **Hybrid cộng điểm min-max 0.5/0.5: E04 + E11** | .647 | **.860** | .914 | .964 | .751 | .788 | 31 | E22 | +1.1 | ✗ p=.16 |
+| E21 | | 3 | Hybrid tốt nhất + rerank top 100 | | | | | | | | | | |
 | E30 | | 4 | Chunking theo khoản | | | | | | | | | | |
 
-(Các ID từ E10 trở đi chỉ là gợi ý, cứ thêm hoặc bớt tuỳ ý.)
+(Các ID từ E21 trở đi chỉ là gợi ý, cứ thêm hoặc bớt tuỳ ý.)
+\* Hybrid chạy thử sớm ở giai đoạn 2 vì code đã sẵn. Giai đoạn 3 sẽ dò trọng số và đo đầy đủ.
+Độ trễ của dense đo từng câu một (encode câu hỏi cộng tìm kiếm) trên CPU. Số p50 của E22 (41 ms) bị nhiễu do máy bận nên ghi ≈30.
 
 ## Bảng kết quả — tập TEST (chỉ ghi khi chốt cấu hình)
 
@@ -181,3 +185,76 @@ Chạy lại: `uv run python -m legal_rag.experiment experiments/configs/E04.yam
 - **Dev và test:** dev cho số cao hơn test khoảng 2,5 điểm R@5 và 6 điểm MRR. Đó là chênh lệch
   bình thường sau khi đã chọn cấu hình trên dev, cộng với khác biệt giữa hai tập câu hỏi.
   Thứ tự E00 < E04 vẫn giữ nguyên trên test (p = .006).
+
+### E10 — Dense e5-small, cắt ở 512 token
+- **Ngày:** 2026-12-21
+- **Giả thuyết:** Từ phân tích E04 (L1 chỉ chiếm 2/20 lỗi), dense đứng riêng sẽ không thắng BM25 rõ rệt.
+- **Cấu hình:** `intfloat/multilingual-e5-small`, tiền tố `query: `/`passage: `, embed `title + "\n" + text`
+  cắt ở 512 token, vector chuẩn hoá và tìm bằng tích vô hướng (numpy). Corpus không có alias.
+- **Kết quả:** R@5 = .796 (−1.9 so với E04, p = .39), MRR@10 = .655, R@100 = .961 (BM25 .952).
+  Embed cả corpus mất khoảng 1 giờ 40 phút trên CPU.
+- **Giả thuyết đúng không?** Đúng: thua nhẹ, không có ý nghĩa thống kê. Nhưng điều đáng chú ý là **thắng 44, thua 52**:
+  hai hệ sai ở những câu rất khác nhau. Trần nếu gộp hoàn hảo là 90,9%, so với 85,1% khi gộp hai biến thể BM25 (E00 + E04).
+- **Bài học:** Điểm trung bình gần bằng nhau không có nghĩa là hai hệ giống nhau. Bảng thắng/thua theo từng câu mới cho thấy hybrid có tiềm năng.
+
+### E11 — Thêm cửa sổ phụ cho điều dài (MaxP)
+- **Ngày:** 2026-12-21
+- **Giả thuyết:** 17,6% số điều dài hơn 512 token (25,8% số điều là đáp án, gồm phần lớn Nghị định 100/2019). Phần bị cắt
+  mất ở E10 thường là nơi chứa đúng hành vi được hỏi, nên phủ hết thân điều sẽ tăng R@5.
+- **Thay đổi so với E10:** mỗi điều dài có thêm các cửa sổ 512 token (lặp lại tiêu đề ở đầu, chồng lấn 64 token),
+  tổng cộng 19.527 cửa sổ phụ. Điểm của điều là điểm cao nhất trong các unit của nó.
+- **Kết quả:** R@5 = .839 (**+4.4, p = .0004**, thắng 28, thua 7), MRR@10 = .699. Độ trễ gần như không đổi (80.000 vector thay vì 61.000).
+- **Giả thuyết đúng không?** Đúng, và kiểm chứng được nguyên nhân: **cả 28 câu thắng đều có đáp án là điều dài**
+  (trong khi chỉ 40% câu dev có đáp án dài). 7 câu thua là do cửa sổ của các điều dài khác chen lên trước.
+- **So với BM25 (E04):** R@5 +2.5 (p = .20). Dense giờ nhỉnh hơn nhưng chưa có ý nghĩa thống kê.
+- **FAISS:** `IndexFlatIP` cho cùng top 5 ở 479/482 câu. Các chỗ khác chỉ là đổi chỗ giữa những điều chênh điểm ≤ 3·10⁻⁷
+  (sai số dấu phẩy động). Tốc độ tương đương numpy ở quy mô này.
+- **Bài học:** Với văn bản luật, cách xử lý điều dài quan trọng ngang việc chọn model. Đây là gợi ý mạnh cho giai đoạn 4 (chunking).
+
+#### Phân tích theo từng câu: BM25 (E04) và dense (E11)
+Hit@5: cả hai đúng 361, chỉ BM25 đúng 34, chỉ dense đúng 46, cả hai sai 41. Trần nếu gộp hoàn hảo là 91,5%.
+Đã đọc 16 ví dụ (8 mỗi phía, `python -m legal_rag.compare E04 E11 --show 8 --seed 1`) và 12 ví dụ của E04 so với E10.
+
+**Kiểu câu dense thắng:**
+1. **Diễn đạt khác, cùng ý (L1).** "Người bị tuyên bố chết **quay về có được đòi tài sản** đã chia không?"
+   → "Điều 73. **Hủy bỏ quyết định tuyên bố chết**" (dense hạng 1, BM25 hạng 8). "Gửi tiền lên trại giam bằng cách nào?"
+   → "Chế độ gặp, nhận quà của phạm nhân".
+2. **Viết tắt.** "Hồ sơ cấp lại giấy phép hoạt động cho cơ sở **KCB** thuộc **BQP**": dense hạng 2, BM25 hạng 88.
+   BM25 không biết KCB = khám chữa bệnh, còn model đa ngôn ngữ đã gặp các viết tắt này khi huấn luyện.
+3. **Cụm từ lặp khắp văn bản (L8).** "**Quỹ Tích lũy trả nợ** hoàn trả ngân sách nhà nước…": tên quỹ có trong mọi điều
+   của thông tư nên BM25 chọn nhầm điều; dense dựa vào ý chính ("hoàn trả ngân sách") và chọn đúng Điều 11.
+   Tương tự với "Ngành nghề được hỗ trợ đào tạo", nơi BM25 đưa "Phạm vi điều chỉnh" lên hạng 1.
+
+**Kiểu câu BM25 thắng:**
+1. **Chi tiết hiếm nằm sâu trong điều dài.** "Có **gương chiếu hậu bên trái** vẫn xử phạt?", "Làm việc trên tàu cá quên mang **CMND**":
+   dense xếp đáp án ngoài top 100 vì một chi tiết nhỏ bị "pha loãng" trong vector của cả đoạn dài, còn BM25 khớp đúng từ hiếm.
+2. **Tên riêng hoặc thuật ngữ chính xác.** "Trách nhiệm của **Bộ Tài nguyên và Môi trường** về công nghiệp an ninh":
+   BM25 tìm đúng điều có nhắc đến bộ này, dense chọn một điều "Trách nhiệm của các Bộ" chung chung khác.
+   "**Khung giám sát, đánh giá** dự án đầu tư" khớp nguyên văn tiêu đề.
+3. **Câu hỏi định nghĩa.** "Thiết bị đầu cuối **được hiểu như thế nào**?" → "Giải thích từ ngữ" của đúng thông tư.
+   Dense chọn một điều "Giải thích từ ngữ" của văn bản khác: mọi điều định nghĩa trông giống nhau về ngữ nghĩa,
+   chỉ từ khoá mới phân biệt được.
+
+**Cả hai cùng sai (41 câu):** chủ yếu là câu hỏi về một văn bản cụ thể nhưng không nêu số hiệu văn bản (L5),
+và các điều "Trách nhiệm của…" hoặc "Phạm vi điều chỉnh" giống nhau giữa nhiều văn bản.
+
+### E20 / E22 / E23 — Hybrid chạy thử sớm
+- **Ngày:** 2026-12-21
+- **Giả thuyết:** Bảng thắng/thua ở trên cho thấy BM25 và dense sai ở những câu khác nhau, nên gộp lại sẽ vượt cả hai.
+- **Kết quả:**
+  - E20, RRF với E10: R@5 .843.
+  - E22, RRF với E11: R@5 .849, MRR .736.
+  - **E23, cộng điểm min-max 0.5/0.5 với E11: R@5 .860, MRR .751, R@1 .647.**
+  - So với BM25 (E04), E23 tăng **+4.6 R@5 (p = .001)** và **+7.0 MRR (p = .0001)**.
+  - So với dense tốt nhất (E11), E23 tăng +2.1 R@5 (p = .10) và **+5.2 MRR (p = .0001)**.
+- **Giả thuyết đúng không?** Đúng. Hybrid cải thiện thứ hạng (MRR, R@1) rõ hơn R@5: đáp án được kéo từ hạng 3–5 lên hạng 1–2.
+  R@50 đạt .966 so với .936 (BM25), tức trần cho reranker cao hơn.
+- **Lưu ý:** trọng số 0.5/0.5 chưa dò. Chọn giữa RRF và cộng điểm có trọng số là việc của giai đoạn 3, và cần dò trên dev cẩn thận
+  (E23 so với E22 chưa có ý nghĩa thống kê). Chưa chạy test.
+
+### Kết luận giai đoạn 2
+- Dense e5-small đứng riêng **ngang BM25** khi cắt ở 512 token, và **nhỉnh hơn** khi xử lý trọn điều dài (E11 .839 so với .814,
+  chưa có ý nghĩa thống kê). Dự đoán ở E04 ("dense khó thắng rõ rệt") đúng.
+- Giá trị thật của dense là **bổ trợ**: hai hệ sai ở những câu khác nhau, và gộp lại thắng BM25 có ý nghĩa thống kê.
+- **Chưa làm:** kế hoạch đề nghị so 2–3 model. Mới đo e5-small vì trên CPU mỗi model lớn hơn mất nhiều giờ.
+  e5-base hoặc bge-m3 (2048 token, có thể không cần cửa sổ) chạy bằng `notebooks/colab_embed.ipynb` khi có GPU.

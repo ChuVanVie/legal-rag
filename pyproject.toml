@@ -8,6 +8,7 @@ authors = [
 requires-python = ">=3.12"
 dependencies = [
     "bm25s>=0.3.17",
+    "faiss-cpu>=1.16.1",
     "huggingface-hub>=2.8.0",
     "matplotlib>=3.11.2",
     "pandas>=3.1.2",
@@ -16,6 +17,8 @@ dependencies = [
     "pyvi>=0.1.1",
     "pyyaml>=6.0.5",
     "ranx>=0.3.21",
+    "sentence-transformers>=6.3.0",
+    "torch>=2.16.0",
     "transformers>=5.27.1",
 ]
 

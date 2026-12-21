@@ -122,12 +122,20 @@ một bài học hay.
 | Việc | CPU | GPU (Colab T4 miễn phí) |
 |---|---|---|
 | BM25: xây chỉ mục và tìm kiếm | Vài giây đến vài phút | Không cần |
-| Embed 61.000 điều luật bằng e5-small | Khoảng chục phút đến một giờ | Vài phút |
+| Embed 61.000 điều luật bằng e5-small | **Đo thật: khoảng 1 giờ 40 phút** (512 token đầu mỗi điều), cộng 40 phút cho 19.500 cửa sổ phụ | Vài phút |
 | Embed bằng bge-m3 hoặc e5-large | Có thể vài giờ | Khoảng chục phút đến vài chục phút |
 | Rerank 100 ứng viên mỗi câu hỏi | Chậm (vài giây mỗi câu) | Nhanh |
 | Fine-tune embedding | Không nên | Nên |
 
 Các con số chỉ là ước lượng, cần đo thật trên máy của bạn ở giai đoạn 2 và ghi vào nhật ký.
+
+**Đo thật (giai đoạn 2, 2026-12-21):** CPU 8 luồng, không có GPU, torch 2.16 bản CPU.
+- e5-small embed khoảng 11 điều/giây ở đầu, càng về sau càng chậm. Điều luật được xếp theo độ dài nên các khối cuối
+  toàn văn bản dài: mỗi khối 2048 điều mất khoảng 1 phút ở đầu và khoảng 5 phút ở cuối (attention tăng theo bình phương độ dài).
+- Truy vấn: encode câu hỏi cộng tìm kiếm mất khoảng 27 ms mỗi câu (p50, từng câu một), hoặc khoảng 9 ms mỗi câu khi chạy theo lô.
+  BM25 khoảng 1 ms. FAISS `IndexFlatIP` và numpy cho cùng thứ hạng (chỉ đổi chỗ những điều chênh điểm ≤ 3·10⁻⁷) với tốc độ tương đương:
+  ở 80.000 vector, tìm kiếm vét cạn chưa phải nút thắt.
+- Kết luận: các model lớn hơn (e5-base/large, bge-m3 2048 token) và reranker nên chạy bằng `notebooks/colab_embed.ipynb`.
 
 **Chiến lược:** việc nặng (embed, rerank toàn bộ tập dev, fine-tune) chạy trên Colab và lưu
 kết quả ra file (`.npy`, `run.json`). Việc nhẹ (đánh giá, phân tích) làm trên máy.

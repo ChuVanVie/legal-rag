@@ -1,0 +1,26 @@
+id: E22
+name: Hybrid RRF (BM25 E04 + dense E11 windows)
+hypothesis: E11 tốt hơn E10 rõ rệt (+4.4 R@5), nên thay thành phần dense của E20 bằng
+  E11 sẽ nâng hybrid lên thêm.
+compare_to: E20
+drop_aliases: true
+retriever:
+  type: hybrid
+  components:
+  - type: bm25
+    tokenizer: pyvi
+    k1: 0.6
+    b: 0.9
+    stopword_df: null
+    strip_query: false
+  - type: dense
+    model: intfloat/multilingual-e5-small
+    mode: windows
+    max_len: 512
+    backend: numpy
+  method: rrf
+  depth: 100
+  k_rrf: 60
+  weights: null
+split: dev
+data_revision: 12d76d4d04b94ceada970fcfbe7fec20bfa97389

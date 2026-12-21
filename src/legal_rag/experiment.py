@@ -17,10 +17,10 @@ import json
 import statistics
 import time
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 import yaml
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from legal_rag import data as D
 from legal_rag import evaluate as E
@@ -38,17 +38,42 @@ class BM25Config(BaseModel):
     strip_query: bool = False
 
 
+class DenseConfig(BaseModel):
+    type: Literal["dense"] = "dense"
+    model: str = "intfloat/multilingual-e5-small"
+    mode: Literal["truncate", "windows"] = "truncate"
+    max_len: int = 512
+    backend: Literal["numpy", "faiss"] = "numpy"
+
+
+class HybridConfig(BaseModel):
+    type: Literal["hybrid"] = "hybrid"
+    components: list[Annotated[BM25Config | DenseConfig, Field(discriminator="type")]]
+    method: Literal["rrf", "weighted"] = "rrf"
+    depth: int = 100  # số ứng viên lấy từ mỗi retriever
+    k_rrf: int = 60
+    weights: list[float] | None = None
+
+
 class ExperimentConfig(BaseModel):
     id: str
     name: str
     hypothesis: str = ""
     compare_to: str | None = None  # id thí nghiệm tham chiếu (cùng split)
     drop_aliases: bool = True
-    retriever: BM25Config
+    retriever: BM25Config | DenseConfig | HybridConfig = Field(discriminator="type")
 
 
 def build_retriever(cfg: ExperimentConfig, corpus: dict[str, D.Article]):
-    r = cfg.retriever
+    return _build(cfg.retriever, corpus)
+
+
+def _build(r, corpus: dict[str, D.Article]):
+    if r.type == "hybrid":
+        from legal_rag.retrievers.hybrid import HybridRetriever
+
+        return HybridRetriever([_build(c, corpus) for c in r.components], method=r.method,
+                               depth=r.depth, k_rrf=r.k_rrf, weights=r.weights)
     if r.type == "bm25":
         from legal_rag.retrievers.bm25 import BM25Retriever
 
@@ -56,6 +81,10 @@ def build_retriever(cfg: ExperimentConfig, corpus: dict[str, D.Article]):
             corpus, tokenizer=r.tokenizer, k1=r.k1, b=r.b,
             stopword_df=r.stopword_df, strip_query=r.strip_query,
         )
+    if r.type == "dense":
+        from legal_rag.retrievers.dense import DenseRetriever
+
+        return DenseRetriever(corpus, r.model, mode=r.mode, max_len=r.max_len, backend=r.backend)
     raise ValueError(r.type)
 
 
