@@ -20,10 +20,13 @@ Dev có 482 câu. Mọi thí nghiệm dùng corpus đã bỏ alias (60.935 đi�
 | E20 | 2026-12-21 | 3* | Hybrid RRF: E04 + E10 | .584 | .843 | .887 | .966 | .699 | .745 | 29 | E04 | +2.9 | ✗ p=.058 |
 | E22 | 2026-12-21 | 3* | Hybrid RRF: E04 + E11 | .634 | .849 | .901 | .966 | .736 | .775 | ≈30 | E20 | +0.5 | ✗ p=.60 |
 | **E23** | 2026-12-21 | 3* | **Hybrid cộng điểm min-max 0.5/0.5: E04 + E11** | .647 | **.860** | .914 | .964 | .751 | .788 | 31 | E22 | +1.1 | ✗ p=.16 |
-| E21 | | 3 | Hybrid tốt nhất + rerank top 100 | | | | | | | | | | |
+| **E24** | 2026-12-21 | 3 | **Hybrid z-score 0.5/0.5 (dò trên train, S30)** | .653 | **.865** | .920 | .964 | .755 | .792 | 29 | E23 | +0.5 | ✗ p=.37 |
+| E21 | 2026-12-21 | 3 | E24 + rerank top 20, MiniLM, cắt 512 token | .619 | .851 | .909 | .964 | .726 | .767 | 2.664 | E24 | −1.5 | ✗ p=.35 |
+| **E26** | 2026-12-21 | 3 | **E21 + chấm từng cửa sổ của điều dài (MaxP, 350 âm tiết)** | .706 | **.893** | .925 | .964 | .793 | .823 | 8.937 | E21 | +4.3 | ✓ p=.0001 |
+| E25 | | 3 | E26 với bge-reranker-v2-m3 (Colab) | | | | | | | | E26 | | |
 | E30 | | 4 | Chunking theo khoản | | | | | | | | | | |
 
-(Các ID từ E21 trở đi chỉ là gợi ý, cứ thêm hoặc bớt tuỳ ý.)
+(Các ID từ E30 trở đi chỉ là gợi ý, cứ thêm hoặc bớt tuỳ ý.)
 \* Hybrid chạy thử sớm ở giai đoạn 2 vì code đã sẵn. Giai đoạn 3 sẽ dò trọng số và đo đầy đủ.
 Độ trễ của dense đo từng câu một (encode câu hỏi cộng tìm kiếm) trên CPU. Số p50 của E22 (41 ms) bị nhiễu do máy bận nên ghi ≈30.
 
@@ -258,3 +261,83 @@ và các điều "Trách nhiệm của…" hoặc "Phạm vi điều chỉnh" gi
 - Giá trị thật của dense là **bổ trợ**: hai hệ sai ở những câu khác nhau, và gộp lại thắng BM25 có ý nghĩa thống kê.
 - **Chưa làm:** kế hoạch đề nghị so 2–3 model. Mới đo e5-small vì trên CPU mỗi model lớn hơn mất nhiều giờ.
   e5-base hoặc bge-m3 (2048 token, có thể không cần cửa sổ) chạy bằng `notebooks/colab_embed.ipynb` khi có GPU.
+
+---
+
+## Giai đoạn 3 — Hybrid + Rerank
+
+### S30 — Dò cách gộp hybrid trên TRAIN
+- **Ngày:** 2026-12-21
+- **Vì sao dò trên train:** k1, b của BM25 đã chọn trên dev (E04). Nếu tiếp tục chọn trọng số hybrid trên dev, số dev sẽ
+  ngày càng lạc quan hơn thực tế. Train có 1.926 câu chưa dùng cho việc gì, và không chung câu hỏi hay điều luật đáp án với dev/test.
+- **Lưới dò (171 cấu hình):** cộng điểm min-max hoặc z-score với w_BM25 ∈ {0; 0,1; …; 1}, và RRF với k ∈ {1, 5, 10, 20, 40, 60, 100}
+  × w_BM25 ∈ {0,3 … 0,7}. Mỗi cấu hình thử ở độ sâu 20, 50 và 100.
+  Mỗi retriever thành phần chỉ chạy một lần, nên cả lưới mất 2 phút (`python -m legal_rag.sweep_hybrid`).
+- **Kết quả** (`experiments/runs/2026-12-21_S30_train/sweep.csv`):
+  - Rất phẳng: 15 cấu hình tốt nhất trên train nằm trong khoảng R@5 .847–.854.
+  - Train và dev cùng có hình chữ U ngược theo w_BM25, đỉnh ở 0,4–0,5 (z-score, độ sâu 100):
+
+    | w_BM25 | 0 (chỉ dense) | 0,2 | 0,4 | **0,5** | 0,6 | 0,8 | 1 (chỉ BM25) |
+    |---|---|---|---|---|---|---|---|
+    | train R@5 | .809 | .836 | .851 | **.854** | .846 | .818 | .777 |
+    | dev R@5 | .839 | .862 | .869 | .865 | .858 | .850 | .814 |
+
+  - Trên train, **dense đứng riêng hơn BM25 3,2 điểm** (.809 so với .777). Điều này củng cố kết luận E11 > E04 của giai đoạn 2.
+  - **RRF với k = 60** (giá trị hay được khuyên dùng) kém k = 5: train .838 so với .853. Với danh sách 100 ứng viên, k lớn làm
+    hạng 1 và hạng 10 gần như ngang nhau, nên thông tin "đứng đầu" bị pha loãng.
+  - Z-score nhỉnh hơn min-max một chút. Min-max phụ thuộc vào điều có điểm thấp nhất trong danh sách, còn z-score thì ít bị ảnh hưởng hơn.
+  - Train thấp hơn dev khoảng 1–3 điểm ở mọi cấu hình, có lẽ tập train khó hơn một chút. Điều quan trọng là thứ tự các cấu hình giữ nguyên.
+- **Chọn:** z-score, 0,5/0,5, độ sâu 100. Đây là cấu hình tốt nhất trên train, và đó là E24.
+
+### E24 — Hybrid z-score 0,5/0,5 (cấu hình hybrid chốt)
+- **Ngày:** 2026-12-21
+- **Kết quả:** R@5 = .865, MRR@10 = .755, R@1 = .653, R@20 = .949. Độ trễ p50 29 ms (encode câu hỏi chiếm phần lớn).
+  - So với BM25 (E04): **+5.1 R@5 (p = .0003), +7.4 MRR (p = .0001)**.
+  - So với dense (E11): **+2.6 R@5 (p = .035), +5.6 MRR (p = .0001)**.
+  - So với E23 (min-max chọn tay trên dev): +0.5, không có ý nghĩa thống kê. Lợi ích chính của việc dò trên train là con số dev
+    **không bị lạc quan**, chứ không phải điểm cao hơn.
+- **Trần cho reranker** (tỉ lệ câu có đáp án trong top k): R@10 .920, R@20 .949, R@30 .962, R@50 .964, R@100 .972.
+  Rerank top 20 hoặc 30 đã gần chạm trần, nên không cần đưa đủ 100 ứng viên vào reranker.
+
+### E21 — Rerank top 20 bằng MiniLM, cắt ở 512 token (thất bại, có giải thích)
+- **Ngày:** 2026-12-21
+- **Giả thuyết:** Cross-encoder đọc câu hỏi và điều luật cùng lúc, nên phân biệt được các điều na ná nhau (L8, câu hỏi định nghĩa).
+  Rủi ro: model nhẹ, huấn luyện trên mMARCO (câu hỏi tìm kiếm web được dịch máy).
+- **Tốc độ trên CPU** (đo trên 64 cặp thật, 512 token):
+  - `mmarco-mMiniLMv2-L12` chấm 7,2 cặp/giây.
+  - `bge-reranker-v2-m3` chấm 0,6 cặp/giây, tức hơn 30 giây cho mỗi câu ở độ sâu 20, nên model này bắt buộc phải chạy trên Colab.
+- **Kết quả:** R@5 = .851 (−1.5 so với E24, p = .35; thắng 21, thua 29). MRR giảm 2.9 (p = .051). Độ trễ **2,7 giây** mỗi câu.
+- **Giả thuyết đúng không?** Không. Tách theo độ dài đáp án mới thấy nguyên nhân:
+
+  | Câu hỏi có đáp án là… | Số câu | E24 | E21 |
+  |---|---|---|---|
+  | điều dài (có cửa sổ phụ ở E11) | 192 | .927 | **.833 (−9.4)** |
+  | điều ngắn | 290 | .824 | **.862 (+3.8)** |
+
+  25/29 câu thua có đáp án là điều dài. Cross-encoder cắt mỗi điều ở 512 token, nên không nhìn thấy phần chứa đúng hành vi được hỏi.
+  Ví dụ: "Mức phạt khi điều khiển xe ô tô sử dụng Giấy đăng ký xe đã hết hạn" có đáp án là Điều 16 của Nghị định 100/2019,
+  rất dài. E24 xếp đáp án hạng 1, E21 đẩy xuống hạng 8 và đưa lên đầu "Điều 19. Xử phạt người điều khiển máy kéo…" (ngắn hơn, nhìn thấy trọn).
+- **Bài học:** Lần thứ hai cùng một bài học (sau E10 và E11): với văn bản luật, **mọi thành phần phải nhìn thấy trọn điều luật dài**.
+  Ở điều ngắn reranker có giúp (+3.8), nên vấn đề nằm ở cách đưa văn bản vào chứ không ở bản thân reranker.
+- **Bước tiếp theo:** E26, chấm từng cửa sổ của điều dài rồi lấy điểm cao nhất. Cửa sổ 350 âm tiết: đo được 1 âm tiết ≈ 1,15 token
+  với tokenizer của cả hai reranker, và câu hỏi dài nhất khoảng 48 token, nên 350 × 1,15 + 48 + tiêu đề ≈ 45 < 512.
+
+### E26 — Rerank MiniLM, chấm từng cửa sổ của điều dài (MaxP)
+- **Ngày:** 2026-12-21
+- **Thay đổi so với E21:** với điều có thân dài hơn 350 âm tiết, chấm thêm từng cửa sổ "tiêu đề + 350 âm tiết" (chồng lấn 50),
+  điểm của điều là điểm cao nhất. Số cặp cần chấm tăng từ 9.640 lên 31.198.
+- **Kết quả:** **R@5 = .893, MRR@10 = .793, R@1 = .706.**
+  - So với E21: +4.3 R@5 (p = .0001; thắng 22, thua 1).
+  - **So với E24 (không rerank): +2.8 R@5 (p = .019), +3.8 MRR (p = .002).**
+  - Theo nhóm: điều dài .927 → .945 (E24 → E26), điều ngắn .824 → .859. Không còn tụt ở điều dài.
+- **Giả thuyết đúng không?** Đúng. Hiệu quả của reranker hiện ra đầy đủ khi nó nhìn thấy trọn điều luật.
+- **Cái giá:** độ trễ p50 **8,9 giây**, p95 **23,5 giây** mỗi câu trên CPU, gấp khoảng 300 lần hybrid (29 ms).
+  Nguyên nhân là điều dài sinh nhiều cửa sổ, nên số cặp cần chấm tăng gấp ba. Trên GPU con số này sẽ nhỏ hơn nhiều (chưa đo).
+- **Biểu đồ:** `docs/img/chat-luong-do-tre.png`.
+
+![Chất lượng theo độ trễ](img/chat-luong-do-tre.png)
+
+- **Còn lại của giai đoạn 3:**
+  - E25: reranker lớn bge-reranker-v2-m3, chấm trên Colab bằng `notebooks/colab_rerank.ipynb` với `pairs_E25_dev.jsonl`.
+  - Chọn cấu hình chính thức: E24 (nhanh) hay E26/E25 (chính xác)? Câu trả lời tuỳ vào ngân sách độ trễ của giai đoạn 7.
+  - Chưa chạy test.

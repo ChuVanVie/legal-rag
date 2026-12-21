@@ -72,7 +72,7 @@ def main() -> None:
     lo = min(x["r5"] for x in pts)
     hi = max(x["r5"] for x in pts)
     ax.set_ylim(lo - 0.015, hi + 0.015)
-    ax.set_xlim(min(x["ms"] for x in pts) / 2, max(x["ms"] for x in pts) * 3)
+    ax.set_xlim(min(x["ms"] for x in pts) / 2, max(x["ms"] for x in pts) * 8)
     ax.legend(frameon=False, loc="lower right", labelcolor=TEXT)
     ax.set_title("Chất lượng theo độ trễ", loc="left", color=TEXT, fontsize=12)
     fig.tight_layout()
