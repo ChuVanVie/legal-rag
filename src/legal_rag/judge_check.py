@@ -6,7 +6,8 @@
     # 3. so với giám khảo
     uv run python -m legal_rag.judge_check compare experiments/runs/<ngày>_GEN_...
 
-Phiếu không chứa điểm của giám khảo, để người chấm không bị ảnh hưởng.
+Phiếu không chứa điểm của giám khảo, để người chấm không bị ảnh hưởng. Lần chạy không có giám khảo
+(--judge none) vẫn dùng được: khi đó `compare` chỉ báo điểm trung bình của người chấm.
 """
 
 from __future__ import annotations
@@ -31,9 +32,11 @@ def agreement(a: list[int], b: list[int]) -> tuple[float, float | None]:
     return po, None if pe == 1 else (po - pe) / (1 - pe)
 
 
-def judged_rows(run_dir: Path) -> list[dict]:
+def answered_rows(run_dir: Path) -> list[dict]:
+    """Các câu thường mà model có trả lời. Nếu lần chạy có giám khảo thì chỉ lấy câu đã được chấm."""
     rows = json.loads((run_dir / "run.json").read_text(encoding="utf-8"))
-    return [r for r in rows if r.get("verdict")]
+    rows = [r for r in rows if r["kind"] == "normal" and r["status"] == "ok" and r["found"]]
+    return [r for r in rows if r.get("verdict")] or rows
 
 
 def export(run_dir: Path, n: int) -> None:
@@ -41,7 +44,7 @@ def export(run_dir: Path, n: int) -> None:
     if csv_path.exists():
         raise SystemExit(f"{csv_path} đã có, không ghi đè phiếu đang chấm. Đổi tên file cũ nếu muốn tạo phiếu mới.")
     max_words = json.loads((run_dir / "metrics.json").read_text(encoding="utf-8"))["max_words"]
-    rows = judged_rows(run_dir)
+    rows = answered_rows(run_dir)
     rows = random.Random(D.SEED).sample(rows, min(n, len(rows)))
     corpus = D.load_corpus()
     md = ["# Phiếu chấm tay\n\nRubric: docs/03-danh-gia.md mục B1. Chỉ so câu trả lời với nguồn bên dưới.\n"]
@@ -57,7 +60,7 @@ def export(run_dir: Path, n: int) -> None:
 
 
 def compare(run_dir: Path) -> dict:
-    judge = {r["qid"]: r["verdict"] for r in judged_rows(run_dir)}
+    judge = {r["qid"]: r.get("verdict") for r in answered_rows(run_dir)}
     with (run_dir / "cham_tay.csv").open(encoding="utf-8-sig", newline="") as f:
         text = f.read()
     # Excel bản tiếng Việt lưu CSV bằng dấu chấm phẩy
@@ -70,10 +73,14 @@ def compare(run_dir: Path) -> dict:
             raise SystemExit(f"{c}: điểm phải là 0, 1 hoặc 2, xem lại câu {', '.join(bad)}")
         if not done:
             raise SystemExit(f"cột {c} chưa có điểm nào")
-        h, j = [int(r[c]) for r in done], [judge[r["qid"]][c] for r in done]
+        h = [int(r[c]) for r in done]
+        out[c] = {"n": len(done), "nguoi_tb": round(sum(h) / len(h), 3)}
+        if not all(judge[r["qid"]] for r in done):
+            continue
+        j = [judge[r["qid"]][c] for r in done]
         po, kappa = agreement(h, j)
-        out[c] = {"n": len(done), "agreement": round(po, 3), "kappa": None if kappa is None else round(kappa, 3),
-                  "lech": [f"câu {r['stt']}: người {x}, máy {y}" for r, x, y in zip(done, h, j) if x != y]}
+        out[c] |= {"agreement": round(po, 3), "kappa": None if kappa is None else round(kappa, 3),
+                   "lech": [f"câu {r['stt']}: người {x}, máy {y}" for r, x, y in zip(done, h, j) if x != y]}
     return out
 
 

@@ -86,7 +86,11 @@ Tự viết module chunking (theo khoản, theo cửa sổ token). Tách khoản
 | Model sinh câu trả lời | `claude-opus-5-5` | Chất lượng tốt nhất trong nhóm Opus, hiểu tiếng Việt tốt |
 | Model giám khảo | `claude-haiku-5-5` | Rẻ, đủ dùng cho việc chấm theo rubric (phải kiểm định như mục B2 trong [03](03-danh-gia.md)) |
 | Định dạng đầu ra | Structured outputs (JSON schema) | Câu trả lời và trích dẫn luôn đọc được bằng code |
-| Chạy local (tuỳ chọn) | Ollama + một model mở hỗ trợ tiếng Việt (ví dụ họ Qwen) | Miễn phí, để so chất lượng với API |
+| **Chạy trên máy (đang dùng)** | llama.cpp + Gemma 4 E4B bản nén 4-bit của Google (`src/legal_rag/local_llm.py`) | Miễn phí, không cần key, Apache 2.0, 4,9 GB; khoảng 30–75 giây mỗi câu trên CPU i3-10100 với 3 điều luật |
+
+**Cập nhật 2026-12-22:** dự án chạy bằng model miễn phí trên máy thay vì Claude API. Đường gọi Claude vẫn giữ trong code
+nhưng không dùng (phải bật `--yes-spend`). Chưa có giám khảo LLM: để Gemma tự chấm câu trả lời của chính nó thì không đáng tin,
+nên độ bám nguồn được chấm tay (`legal_rag.judge_check`).
 
 Xác thực khi dùng Claude API trên máy cá nhân: chạy `ant auth login` (đăng nhập bằng
 trình duyệt vào Claude Console), hoặc đặt biến môi trường `ANTHROPIC_API_KEY`.
@@ -145,7 +149,7 @@ kết quả ra file (`.npy`, `run.json`). Việc nhẹ (đánh giá, phân tích
 | Giai đoạn | Chi phí |
 |---|---|
 | 0–4 | **0 đồng** (chỉ dùng thư viện và model mở) |
-| 5–6 | Phí API LLM, phụ thuộc số câu hỏi, số đoạn ngữ cảnh và model |
+| 5–6 | **0 đồng** với model chạy trên máy. Nếu dùng API thì tính như dưới đây |
 
 Cách ước tính cho giai đoạn 5 (ví dụ: 5 điều luật × khoảng 500 token, cộng prompt, tức
 khoảng 3.000–4.000 token đầu vào và khoảng 400 token đầu ra mỗi câu):
