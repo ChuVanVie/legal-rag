@@ -1,0 +1,28 @@
+{
+  "id": "E36",
+  "split": "dev",
+  "n_queries": 482,
+  "metrics": {
+    "recall@1": 0.7116,
+    "recall@5": 0.9004,
+    "recall@10": 0.9409,
+    "recall@50": 0.9751,
+    "recall@100": 0.9813,
+    "mrr@10": 0.8032,
+    "ndcg@10": 0.8349
+  },
+  "latency_ms": {
+    "p50": 45.59,
+    "p95": 65.26,
+    "n": 482
+  },
+  "build_s": 38.5,
+  "ranx_max_abs_diff": 0.0,
+  "compare": {
+    "to": "E34",
+    "delta_recall@5": 0.0187,
+    "p_value": 0.0329,
+    "wins": 14,
+    "losses": 5
+  }
+}

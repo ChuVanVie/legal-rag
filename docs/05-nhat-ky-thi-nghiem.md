@@ -30,7 +30,10 @@ Dev có 482 câu. Mọi thí nghiệm dùng corpus đã bỏ alias (60.935 đi�
 | E32 | 2026-12-22 | 4 | E30 + tách khoản dài theo điểm | .607 | .833 | .891 | .945 | .710 | .752 | 5 | E30 | +0.0 | ✗ p=1.00 |
 | E33 | 2026-12-22 | 4 | BM25 E04, cửa sổ trượt 200/50 | .605 | .821 | .866 | .942 | .704 | .741 | 5 | E30 | −1.2 | ✗ p=0.28 |
 | E34 | 2026-12-22 | 4 | **E24 với BM25 theo khoản (E31)** | .673 | .882 | .923 | .968 | .769 | .804 | 34 | E24 | +1.7 | ✗ p=0.10 |
-| E35 | | 4 | Dense e5-small theo khoản (đang embed) | | | | | | | | E11 | | |
+| **E35** | 2026-12-22 | 4 | **Dense e5-small theo khoản, header số hiệu + tiêu đề** | .665 | **.890** | .928 | .971 | .767 | .805 | 40 | E11 | +5.1 | ✓ p=.0004 |
+| **E36** | 2026-12-22 | 4 | **Hybrid 0.5/0.5, BM25 và dense đều theo khoản** | .712 | **.900** | .941 | .975 | .803 | .835 | 46 | E34 | +1.9 | ✓ p=.033 |
+| **E37** | 2026-12-22 | 4 | **E36 với trọng số BM25/dense 0.4/0.6 (dò trên train)** | .705 | **.902** | .947 | .975 | .802 | .835 | 51 | E36 | +0.1 | ✗ p=1.0 |
+| E38 | 2026-12-22 | 4 | E37 + rerank top 10 (cách chấm như E27) | .715 | .915 | .947 | .975 | .807 | .838 | 3.843 | E37 | +1.3 | ✗ p=.25 |
 
 \* Hybrid chạy thử sớm ở giai đoạn 2 vì code đã sẵn. Giai đoạn 3 sẽ dò trọng số và đo đầy đủ.
 Độ trễ của dense đo từng câu một (encode câu hỏi cộng tìm kiếm) trên CPU. Số p50 của E22 (41 ms) bị nhiễu do máy bận nên ghi ≈30.
@@ -417,4 +420,50 @@ và các điều "Trách nhiệm của…" hoặc "Phạm vi điều chỉnh" gi
 ### E34 — Hybrid E24 với BM25 theo khoản
 - **Kết quả dev:** R@5 = .882 (+1.7 so với E24, p = .095; thắng 13, thua 5), MRR@10 = .769, độ trễ p50 34 ms.
   Riêng dev chưa đủ ý nghĩa thống kê, nhưng trên train cùng thay đổi này cho +1.5 R@5 (p = .0015) và +2.2 MRR (p < .001).
-- **Bước tiếp theo:** E35, dense theo khoản. Đo được khoảng 22 chunk/giây trên CPU, 213.926 chunk mất khoảng 2 giờ 40 phút.
+- **Bước tiếp theo:** E35, dense theo khoản.
+
+### E35 — Dense e5-small theo khoản
+- **Giả thuyết:** vector của một khoản tập trung vào một ý, nên chi tiết hiếm trong điều dài không bị pha loãng như ở cửa sổ 512 token.
+- **Chi phí:** embed 213.926 chunk trên CPU mất 2 giờ 42 phút (chỉ làm một lần, kết quả được lưu lại).
+- **Kết quả** (p so với E11):
+
+  | | train R@5 | train MRR | dev R@5 | dev MRR | dev R@5, đáp án dài / ngắn |
+  |---|---|---|---|---|---|
+  | E11, cửa sổ | .809 | .671 | .839 | .699 | .878 / .814 |
+  | **E35, khoản** | **.862** | **.749** | **.890** | **.767** | .958 / .845 |
+
+  Tăng ở cả hai tập, cả R@5 lẫn MRR (p ≤ .001).
+- **Giả thuyết đúng không?** Đúng, và điều ngắn cũng tăng. E35 đứng riêng đã ngang hybrid E34.
+- **Lưu ý:** E35 khác E11 ở hai điểm cùng lúc, cách chia và số hiệu văn bản trong header. Chưa tách được phần đóng góp của từng điểm;
+  với BM25 thì số hiệu gần như không có tác dụng (E30 so với E31), nhưng với dense thì chưa thử.
+
+### E36 / E37 — Hybrid với cả hai hệ theo khoản
+- **Rủi ro đã nêu:** hai hệ cùng nhìn từng khoản nên có thể sai giống nhau hơn, làm hybrid mất lợi ích. Thực tế hybrid vẫn hơn E35:
+  trên dev +3.7 MRR (p < .001), R@5 +1.0 (p = .40); trên train R@5 .878 so với .862 (p = .003).
+- **Gộp ba hệ** (thêm dense cửa sổ E11, trọng số bằng nhau): train R@5 .886 so với .878 (p = .06), dev .899 so với .900 (p = 1.0).
+  Bỏ, vì phải giữ thêm một index mà lợi ích không rõ.
+- **Dò trọng số BM25 trên train** (p so với 0,5):
+
+  | BM25 | train R@5 | train MRR | p (R@5) | dev R@5 | dev MRR |
+  |---|---|---|---|---|---|
+  | 0,5 (E36) | .878 | .768 | — | .900 | .803 |
+  | 0,45 | .882 | .772 | .07 | .902 | .806 |
+  | **0,4 (E37)** | **.884** | .776 | .04 | .902 | .802 |
+  | 0,35 | .882 | .777 | .19 | .898 | .800 |
+  | 0,3 | .882 | .776 | .28 | .902 | .798 |
+  | 0,2 | .877 | .769 | .96 | .902 | .790 |
+  | 0 (E35) | .862 | .749 | .003 | .890 | .767 |
+
+  Chọn 0,4 theo train. Vùng 0,3–0,45 phẳng, và p chưa hiệu chỉnh cho việc thử nhiều mức, nên lợi thế so với 0,5 là nhỏ.
+
+### E38 — Rerank trên nền E37
+- **Kết quả dev:** R@5 = .915 (+1.3 so với E37, p = .25; thắng 18, thua 11), MRR .807 (+0.5, p = .66). Độ trễ p50 3,8 giây, p95 9,0 giây.
+- **So với E27** (cùng cách rerank, nền cũ E24): +2.4 R@5 (p = .002; thắng 13, thua 1). Nền tốt hơn thì kết quả sau rerank cũng tốt hơn.
+- **Nhận xét:** trên nền E24, rerank thêm +2.6 R@5 và +4.0 MRR. Trên nền E37, phần thêm chỉ còn khoảng một nửa ở R@5, gần như bằng 0 ở MRR,
+  và không còn ý nghĩa thống kê với 482 câu.
+
+### Kết luận giai đoạn 4 (trên dev, chưa chạy test)
+- **Cấu hình đề xuất: E37**, không rerank. R@5 = .902, MRR@10 = .802, p50 51 ms. So với E24: +3.6 R@5 (p = .002), +4.7 MRR (p < .001).
+- **E37 so với E27:** +1.0 R@5 (p = .45), +0.7 MRR (p = .57). Chưa chứng minh được là hơn, nhưng nhanh hơn khoảng 80 lần.
+- **E38** là lựa chọn khi cần R@5 cao nhất và chấp nhận vài giây mỗi câu; lợi ích chưa chắc chắn.
+- **Bài học:** chia theo cấu trúc văn bản (khoản) cho cả hai hệ có lợi ngang với thêm một cross-encoder, mà gần như không tốn độ trễ khi truy vấn.

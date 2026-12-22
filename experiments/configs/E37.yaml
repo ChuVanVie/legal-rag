@@ -1,0 +1,14 @@
+id: E37
+name: E36 với trọng số BM25/dense 0.4/0.6 (dò trên train)
+hypothesis: Dense theo khoản mạnh hơn hẳn BM25 theo khoản, nên cho nó trọng số lớn hơn. Trên train, 0.4/0.6 đứng đầu R@5 (.884 so với .878, p=.04).
+compare_to: E36
+chunking: {strategy: khoan, header: doc_title}
+retriever:
+  type: hybrid
+  method: weighted
+  norm: zscore
+  weights: [0.4, 0.6]
+  depth: 100
+  components:
+    - {type: bm25, tokenizer: pyvi, k1: 0.6, b: 0.9}
+    - {type: dense, model: intfloat/multilingual-e5-small, max_len: 512}

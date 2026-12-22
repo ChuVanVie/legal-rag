@@ -32,7 +32,7 @@ Thứ tự đọc gợi ý: 01 → 02 → 03 → 04, còn 05 và 06 dùng để 
 - [x] Giai đoạn 1 — BM25 baseline (test R@5 = .789; [05-nhat-ky-thi-nghiem.md](docs/05-nhat-ky-thi-nghiem.md))
 - [x] Giai đoạn 2 — Dense retrieval (dev R@5: e5-small .839 so với BM25 .814; hybrid thử trước .860)
 - [x] Giai đoạn 3 — Hybrid + Rerank (test R@5: hybrid .891, thêm rerank .911, so với BM25 .789)
-- [ ] Giai đoạn 4 — Chunking
+- [ ] Giai đoạn 4 — Chunking (dev R@5: hybrid theo khoản .902 ở 51 ms, so với .891 của bản rerank 4 giây; chưa chạy test)
 - [ ] Giai đoạn 5 — Sinh câu trả lời
 - [ ] Giai đoạn 6 — Kỹ thuật nâng cao
 - [ ] Giai đoạn 7 — Triển khai

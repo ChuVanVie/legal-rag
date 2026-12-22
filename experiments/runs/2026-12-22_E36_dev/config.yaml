@@ -1,0 +1,40 @@
+id: E36
+name: Hybrid, cả BM25 lẫn dense đều theo khoản (E31 + E35)
+hypothesis: Nếu dense theo khoản (E35) tốt hơn cửa sổ (E11), hybrid cũng tốt hơn E34.
+  Rủi ro là hai hệ cùng nhìn từng khoản nên sai giống nhau hơn, và hybrid mất bớt
+  lợi ích bổ trợ.
+compare_to: E34
+drop_aliases: true
+retriever:
+  type: hybrid
+  components:
+  - type: bm25
+    tokenizer: pyvi
+    k1: 0.6
+    b: 0.9
+    stopword_df: null
+    strip_query: false
+    use_chunks: true
+  - type: dense
+    model: intfloat/multilingual-e5-small
+    mode: truncate
+    max_len: 512
+    backend: numpy
+    use_chunks: true
+  method: weighted
+  depth: 100
+  k_rrf: 60
+  weights:
+  - 0.5
+  - 0.5
+  norm: zscore
+chunking:
+  strategy: khoan
+  header: doc_title
+  max_words: 300
+  split_over: 200
+  size: 200
+  overlap: 50
+latency_n: null
+split: dev
+data_revision: 12d76d4d04b94ceada970fcfbe7fec20bfa97389
