@@ -56,7 +56,7 @@ Test có 788 câu.
 
 | ID | Ngày | Retrieval | Model sinh | k ngữ cảnh | Trích dẫn đúng | Bám nguồn (TB 0–2) | Đúng câu hỏi (TB 0–2) | Biết từ chối | Token vào/câu | Token ra/câu | Chi phí/câu | p50 s |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| | | | | | | | | | | | | |
+| G1 (tạm, 19/30 câu) | 2026-12-22 | E37 | Gemma 4 E4B 4-bit, trên máy, không suy nghĩ | 5 | 16/16 khi nguồn có đáp án; 16/19 tính chung | chưa chấm | chưa chấm | chưa đo | 3.786 | 153 | 0 đồng | 121 |
 
 ---
 
@@ -478,3 +478,29 @@ và các điều "Trách nhiệm của…" hoặc "Phạm vi điều chỉnh" gi
 - **Bỏ rerank bằng MiniLM:** trên nền E37 nó không giúp gì rõ ràng trên test (R@5 +0.5, MRR −0.9, đều không có ý nghĩa thống kê) mà mất 3,2 giây mỗi câu
   (p50; p95 10 giây, đo trên 20 câu). Một reranker mạnh hơn (E25, bge-reranker-v2-m3) vẫn có thể cho kết quả khác, chưa thử.
 - **Test chỉ chạy một lần** cho mỗi cấu hình, sau khi đã chốt trên train và dev.
+
+---
+
+## Giai đoạn 5 — Sinh câu trả lời
+
+### G1 — Gemma 4 E4B chạy trên máy (kết quả tạm, 19/30 câu)
+- **Ngày:** 2026-12-22. Lần chạy bị ngắt giữa chừng vì máy thiếu RAM; các câu đã trả lời được lưu, chạy lại sẽ tiếp tục.
+- **Cấu hình:** ngữ cảnh là top 5 của E37, tối đa 1.200 âm tiết mỗi điều; Gemma 4 E4B 4-bit qua llama.cpp trên CPU i3-10100.
+- **Suy nghĩ trước khi trả lời:** trên 4 ca thử (k = 3), tắt suy nghĩ giảm từ 49–285 xuống 30–75 giây mỗi câu mà không thấy kém đi.
+  Mẫu quá nhỏ để kết luận.
+- **Kết quả tự động:** nguồn có đáp án ở 16/19 câu, và cả 16 câu đó model đều dẫn đúng điều luật, không câu nào từ chối nhầm.
+  Ở 3 câu còn lại, model từ chối 2 câu (đúng) và trả lời 1 câu bằng điều luật chung hơn.
+- **Đọc tay 17 câu có trả lời, đối chiếu nguồn** (một người đọc, là Claude, không phải bạn): dẫn đúng điều luật **không** đồng nghĩa với trả lời đúng.
+
+  | Lỗi | Câu | Mô tả |
+  |---|---|---|
+  | Sai số tiền | đèn chiếu sáng gần, xa | Dẫn khoản 3 Điều 5 NĐ 100/2019 nhưng ghi mức phạt của khoản 4 (1–2 triệu thay vì 800 nghìn–1 triệu). Cũng không nói rõ mức 100–200 nghìn chỉ áp dụng cho xe máy |
+  | Bỏ sót khoản cần nhất | người bị kiện khi sáp nhập địa giới | Đúng Điều 59 nhưng dùng khoản 3–4 (sáp nhập cơ quan), bỏ khoản 5 nói thẳng về địa giới hành chính |
+  | Trả lời dở dang | thiết bị đầu cuối | Kết thúc ở dấu hai chấm, không có nội dung |
+  | Thiếu đáp án do tìm kiếm | anh chị em trong gia đình | Điều đúng (105) đứng hạng 8, ngoài top 5 |
+  | Quên ghi căn cứ trong câu trả lời | 3 câu | Danh sách trích dẫn vẫn đúng, chỉ thiếu trong phần chữ |
+
+- **Lỗi tìm kiếm đáng chú ý:** hai câu về phí Bảo tàng Dân tộc học có đáp án ở hạng 18 và 21, vì Điều 4 Thông tư 160/2016 không nhắc tên bảo tàng.
+  Tên đó chỉ có thể nằm ở tiêu đề văn bản, thứ mà corpus không có.
+- **Sửa bộ đánh giá:** nhóm từ chối giờ chỉ lấy câu có đáp án trong top k. Trước đó, câu mà tìm kiếm đã trượt bị tính ở cả hai nhóm.
+- **Bước tiếp theo:** chạy nốt các câu còn lại, rồi sửa prompt cho ba loại lỗi đầu và so trên cùng bộ câu hỏi.

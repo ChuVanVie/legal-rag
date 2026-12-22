@@ -57,7 +57,9 @@ def make_cases(run: dict, qrels: dict, n: int, n_refusal: int, k: int, seed: int
     ids = sorted(qrels)
     random.Random(seed).shuffle(ids)
     cases = [{"qid": q, "kind": "normal", "ctx": run[q][:k]} for q in ids[:n]]
-    cases += [{"qid": q, "kind": "refusal", "ctx": [d for d in run[q] if d not in qrels[q]][:k]} for q in ids[:n_refusal]]
+    # chỉ lấy câu có đáp án trong top k: nếu không, bỏ đáp án đi thì ngữ cảnh y hệt nhóm thường và bị tính hai lần
+    found = [q for q in ids if set(run[q][:k]) & set(qrels[q])]
+    cases += [{"qid": q, "kind": "refusal", "ctx": [d for d in run[q] if d not in qrels[q]][:k]} for q in found[:n_refusal]]
     return cases
 
 
@@ -108,6 +110,26 @@ def run_cases(cases, a, api, corpus, queries, qrels) -> list[dict]:
     return rows
 
 
+class _NoModel:
+    @property
+    def messages(self):
+        raise LookupError("chưa có trong cache")
+
+
+def run_cached(cases, a, corpus, queries, qrels) -> list[dict]:
+    """Kết quả tạm của một lần chạy bị ngắt giữa chừng."""
+    effort = "none" if a.no_think else "medium"
+    client, judge = (None if m == "none" else CachedClient(m, _NoModel(), effort if m in LOCAL_MODELS else "medium")
+                     for m in (a.model, a.judge))
+    rows = []
+    for c in cases:
+        try:
+            rows.append(evaluate_case(c, client, judge, corpus, queries, qrels, a.max_words))
+        except LookupError:
+            pass
+    return rows
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("run_id", help="thí nghiệm retrieval trên dev dùng làm ngữ cảnh, ví dụ E37")
@@ -119,6 +141,7 @@ def main() -> None:
     p.add_argument("--judge", default=JUDGE_MODEL, choices=[*PRICES, "none"])
     p.add_argument("--yes-spend", action="store_true", help="xác nhận gọi API thật (tốn tiền)")
     p.add_argument("--no-think", action="store_true", help="model trên máy: trả lời ngay, không suy nghĩ trước")
+    p.add_argument("--cached-only", action="store_true", help="chỉ tính trên các câu đã có trong cache, không gọi model")
     a = p.parse_args()
 
     corpus, queries, qrels = D.load_corpus(), D.load_queries("dev"), D.load_qrels("dev")
@@ -132,6 +155,10 @@ def main() -> None:
     lo, hi = ((sum(words) * t * (pi + ji * a.n / len(cases)) + len(cases) * o * (po + jo)) / 1e6 for t, o in ((2, 500), (3, 1500)))
     print(f"{len(cases)} câu trả lời + tối đa {a.n} lần chấm; ngữ cảnh trung vị {st.median(words):.0f} âm tiết, dài nhất {max(words)}")
     print(f"chi phí ước tính thô: {lo:.2f}-{hi:.2f} USD ({a.model} + {a.judge})")
+    if a.cached_only:
+        rows = run_cached(cases, a, corpus, queries, qrels)
+        print(json.dumps(summarize(rows, a.model, a.judge), ensure_ascii=False, indent=2))
+        return
     if paid and not a.yes_spend:
         print("Chưa gọi API. Thêm --yes-spend để chạy thật.")
         return
