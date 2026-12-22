@@ -1,0 +1,21 @@
+{
+  "id": "E24",
+  "split": "test",
+  "n_queries": 788,
+  "metrics": {
+    "recall@1": 0.5958,
+    "recall@5": 0.8909,
+    "recall@10": 0.9308,
+    "recall@50": 0.9772,
+    "recall@100": 0.9873,
+    "mrr@10": 0.7206,
+    "ndcg@10": 0.772
+  },
+  "latency_ms": {
+    "p50": 28.05,
+    "p95": 39.63,
+    "n": 788
+  },
+  "build_s": 24.8,
+  "ranx_max_abs_diff": 0.0
+}

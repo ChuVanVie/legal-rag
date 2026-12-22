@@ -40,6 +40,8 @@ Test có 788 câu.
 | T1 | 2026-12-21 | **E04** (chốt giai đoạn 1) | .496 | **.789** | .862 | .956 | .621 | .679 | So với E00 trên test: +3.4 R@5, p=.006 (thắng 59, thua 32) |
 | T1-raw | 2026-12-21 | E04raw | .489 | .788 | .861 | .956 | .617 | .676 | Corpus gốc, **dùng số này khi so với MTEB** (NDCG@10) |
 | T1-sàn | 2026-12-21 | E00 | .439 | .756 | .822 | .933 | .572 | .633 | Mức sàn (docs/03 phần C), không dùng để chọn gì |
+| **T2** | 2026-12-22 | **E27** (chốt giai đoạn 3, chính xác) | .636 | **.911** | .931 | .977 | .753 | .797 | So với T2-nhanh: +2.0 R@5, p=.023 (thắng 29, thua 13) |
+| T2-nhanh | 2026-12-22 | **E24** (chốt giai đoạn 3, nhanh) | .596 | **.891** | .931 | .977 | .721 | .772 | So với T1: +10.2 R@5, p=.0001 (thắng 85, thua 5) |
 
 ## Bảng kết quả sinh câu trả lời (giai đoạn 5) — tập DEV
 
@@ -361,3 +363,15 @@ và các điều "Trách nhiệm của…" hoặc "Phạm vi điều chỉnh" gi
 - **Giả thuyết đúng không?** Đúng. Ở độ sâu 5, R@5 bằng đúng E24 là điều hiển nhiên: chỉ xếp lại trong top 5 thì tập top 5 không đổi.
 - **Lưu ý:** độ sâu được chọn trên dev, nhưng khoảng 7–20 rất phẳng nên rủi ro chọn theo nhiễu là nhỏ.
 - **Bài học:** Độ trễ tỉ lệ với số đoạn phải chấm, và độ sâu là cách giảm rẻ nhất. Nên dò nó trước khi nghĩ đến model nhỏ hơn.
+
+### Mốc M2 (sau giai đoạn 3)
+- **Cấu hình retrieval chính thức:**
+  - **E27 (chính xác):** hybrid E24 + rerank top 10 bằng MiniLM theo cửa sổ. Test **R@5 = .911**, MRR@10 = .753, NDCG@10 = .797.
+  - **E24 (nhanh):** hybrid BM25 + dense, z-score 0,5/0,5. Test **R@5 = .891**, MRR@10 = .721, NDCG@10 = .772.
+- **Đánh đổi chất lượng và độ trễ** (test, CPU): E24 mất 28 ms mỗi câu, E27 mất 2,5 giây (p50; p95 9,6 giây, đo trên 20 câu).
+  Rerank thêm +2.0 R@5 (p = .023) và +3.2 MRR (p = .002), đổi lại chậm hơn khoảng 90 lần. R@10 bằng nhau vì rerank chỉ xếp lại trong top 10.
+- **Phần lớn cải thiện đến từ hybrid**: +10.2 R@5 so với BM25 trên test, thêm chưa đến 30 ms.
+- **Dev và test:** test cao hơn dev (E24 .891 so với .865, E27 .911 so với .891), nên không có dấu hiệu chọn cấu hình quá khớp với dev.
+  Thứ tự E04 < E24 < E27 giữ nguyên. Với BM25 thì ngược lại, test thấp hơn dev: hai tập câu hỏi có đặc điểm khác nhau.
+- **Test chỉ chạy một lần** cho hai cấu hình này, sau khi đã chốt trên dev.
+- **Chưa làm:** E25 (bge-reranker-v2-m3) còn chờ chấm trên Colab. Nếu làm, chỉ so trên dev với E26.

@@ -1,0 +1,32 @@
+id: E24
+name: Hybrid z-score 0.5/0.5, depth 100 (BM25 E04 + dense E11), dò trên TRAIN
+hypothesis: Dò cách gộp trên train (S30, 171 cấu hình) rồi chỉ chạy cấu hình tốt nhất
+  trên dev, để số dev không bị lạc quan do chọn trên chính nó. Z-score giữ được thông
+  tin "điều đứng đầu cách xa phần còn lại bao nhiêu" mà min-max làm mất khi danh sách
+  có một điều điểm rất thấp.
+compare_to: E23
+drop_aliases: true
+retriever:
+  type: hybrid
+  components:
+  - type: bm25
+    tokenizer: pyvi
+    k1: 0.6
+    b: 0.9
+    stopword_df: null
+    strip_query: false
+  - type: dense
+    model: intfloat/multilingual-e5-small
+    mode: windows
+    max_len: 512
+    backend: numpy
+  method: weighted
+  depth: 100
+  k_rrf: 60
+  weights:
+  - 0.5
+  - 0.5
+  norm: zscore
+latency_n: null
+split: test
+data_revision: 12d76d4d04b94ceada970fcfbe7fec20bfa97389

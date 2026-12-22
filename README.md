@@ -31,7 +31,7 @@ Thứ tự đọc gợi ý: 01 → 02 → 03 → 04, còn 05 và 06 dùng để 
 - [x] Giai đoạn 0 — Khám phá dữ liệu (kết quả: [02-du-lieu.md mục 7](docs/02-du-lieu.md#7-nhận-xét-giai-đoạn-0-2026-12-21))
 - [x] Giai đoạn 1 — BM25 baseline (test R@5 = .789; [05-nhat-ky-thi-nghiem.md](docs/05-nhat-ky-thi-nghiem.md))
 - [x] Giai đoạn 2 — Dense retrieval (dev R@5: e5-small .839 so với BM25 .814; hybrid thử trước .860)
-- [ ] Giai đoạn 3 — Hybrid + Rerank
+- [x] Giai đoạn 3 — Hybrid + Rerank (test R@5: hybrid .891, thêm rerank .911, so với BM25 .789)
 - [ ] Giai đoạn 4 — Chunking
 - [ ] Giai đoạn 5 — Sinh câu trả lời
 - [ ] Giai đoạn 6 — Kỹ thuật nâng cao
