@@ -160,12 +160,12 @@ class RerankRetriever:
 
 def export_pairs(cfg_path: str, split: str, out: Path) -> None:
     """Ghi các cặp cần chấm (chưa có trong cache) ra JSONL cho Colab."""
-    from legal_rag.experiment import _build, load_config
+    from legal_rag.experiment import build_retriever, load_config
 
     cfg = load_config(cfg_path)
     assert cfg.retriever.type == "rerank"
     corpus = D.load_corpus(drop_aliases=cfg.drop_aliases)
-    rr = _build(cfg.retriever, corpus)
+    rr = build_retriever(cfg, corpus)
     texts = list(D.load_queries(split).values())
     need = rr.missing(texts, rr.base.search_many(texts, rr.depth))
     out.parent.mkdir(parents=True, exist_ok=True)

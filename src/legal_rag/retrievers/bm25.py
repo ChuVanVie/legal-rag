@@ -15,6 +15,9 @@ import bm25s
 
 from legal_rag import data as D
 from legal_rag import text as T
+from legal_rag.chunking import collapse
+
+CHUNK_OVERFETCH = 20
 
 # Cụm hỏi rập khuôn ở cuối câu, lấy từ các n-gram cuối câu phổ biến nhất của tập TRAIN
 # (xem docs/05 E03). Chỉ bỏ phần "như thế nào / ra sao", giữ lại nội dung câu hỏi.
@@ -38,10 +41,17 @@ class BM25Retriever:
         b: float = 0.75,
         stopword_df: float | None = None,
         strip_query: bool = False,
+        chunks: list | None = None,
+        chunk_tag: str = "",
     ):
+        """chunks: nếu có thì index từng chunk, rồi quy kết quả về điều luật cha (MaxP)."""
         self.tokenize = T.TOKENIZERS[tokenizer]
         self.strip_query = strip_query
-        docs = T.tokenize_corpus(tokenizer, corpus)
+        self.chunked = chunks is not None
+        if self.chunked:
+            docs = T.tokenize_texts(tokenizer, {c.id: c.text for c in chunks}, f"{tokenizer}__{chunk_tag}")
+        else:
+            docs = T.tokenize_corpus(tokenizer, corpus)
         self.stopwords = T.stopwords_by_df(docs, stopword_df) if stopword_df else set()
         self.ids = list(docs)
         corpus_tokens = [[t for t in docs[i] if t not in self.stopwords] for i in self.ids]
@@ -61,7 +71,9 @@ class BM25Retriever:
         results: list[list[tuple[str, float]]] = [[] for _ in queries]
         if not nonempty:
             return results
-        k = min(k, len(self.ids))
+        k_articles = k
+        # một điều có thể chiếm nhiều chunk đầu bảng, nên lấy dư rồi mới gộp
+        k = min(k * CHUNK_OVERFETCH if self.chunked else k, len(self.ids))
         docs, scores = self.model.retrieve(
             [toks[i] for i in nonempty], k=k, show_progress=False, n_threads=0
         )
@@ -69,6 +81,8 @@ class BM25Retriever:
             results[i] = [
                 (self.ids[d], float(s)) for d, s in zip(docs[row], scores[row]) if s > 0
             ]
+            if self.chunked:
+                results[i] = collapse(results[i], k_articles)
         return results
 
     def search(self, query: str, k: int) -> list[tuple[str, float]]:

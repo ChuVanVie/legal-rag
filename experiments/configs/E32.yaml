@@ -1,0 +1,6 @@
+id: E32
+name: "BM25 E04, chunk: diem, header: title"
+hypothesis: "Tách tiếp theo điểm giúp các điều xử phạt có nhiều hành vi, như Nghị định 100/2019."
+compare_to: E30
+chunking: {strategy: diem, header: title}
+retriever: {type: bm25, tokenizer: pyvi, k1: 0.6, b: 0.9}

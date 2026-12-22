@@ -30,6 +30,7 @@ bằng `collapse` (điểm của điều = điểm cao nhất trong các chunk c
 
 from __future__ import annotations
 
+import hashlib
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -187,6 +188,14 @@ def chunk_corpus(corpus: dict[str, D.Article], **kw) -> list[Chunk]:
     for a in corpus.values():
         out += chunk_article(a, **kw)
     return out
+
+
+def chunk_tag(chunks: list[Chunk], strategy: str, header: str) -> str:
+    """Tên cache của một cách chia: gồm hash nội dung, nên đổi code hay tham số là đổi tên cache."""
+    h = hashlib.sha1()
+    for c in chunks:
+        h.update(f"{c.id}\0{c.text}\0".encode("utf-8"))
+    return f"{strategy}-{header}-{h.hexdigest()[:8]}"
 
 
 def collapse(ranked_chunks: Iterable[tuple[str, float]], k: int) -> list[tuple[str, float]]:

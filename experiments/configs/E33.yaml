@@ -1,0 +1,6 @@
+id: E33
+name: "BM25 E04, chunk: window, header: title"
+hypothesis: "Cửa sổ trượt không theo cấu trúc sẽ kém chia theo khoản, vì cắt ngang ý."
+compare_to: E30
+chunking: {strategy: window, header: title}
+retriever: {type: bm25, tokenizer: pyvi, k1: 0.6, b: 0.9}

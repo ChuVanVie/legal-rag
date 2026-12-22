@@ -69,6 +69,16 @@ class RerankConfig(BaseModel):
     win_overlap: int = 50
 
 
+class ChunkingConfig(BaseModel):
+    """Áp dụng cho mọi thành phần BM25/dense của retriever (docs/01 giai đoạn 4)."""
+    strategy: Literal["article", "khoan", "diem", "window"] = "khoan"
+    header: Literal["none", "title", "doc_title"] = "title"
+    max_words: int = 300
+    split_over: int = 200
+    size: int = 200
+    overlap: int = 50
+
+
 class ExperimentConfig(BaseModel):
     id: str
     name: str
@@ -76,23 +86,31 @@ class ExperimentConfig(BaseModel):
     compare_to: str | None = None  # id thí nghiệm tham chiếu (cùng split)
     drop_aliases: bool = True
     retriever: BM25Config | DenseConfig | HybridConfig | RerankConfig = Field(discriminator="type")
+    chunking: ChunkingConfig | None = None  # None: index cả điều luật như giai đoạn 1-3
     latency_n: int | None = None  # đo độ trễ trên n câu đầu (None: cả tập); dùng cho cấu hình chậm
 
 
 def build_retriever(cfg: ExperimentConfig, corpus: dict[str, D.Article]):
-    return _build(cfg.retriever, corpus)
+    ch = make_chunks(cfg.chunking, corpus) if cfg.chunking else None
+    return _build(cfg.retriever, corpus, ch)
 
 
-def _build(r, corpus: dict[str, D.Article]):
+def make_chunks(c: ChunkingConfig, corpus: dict[str, D.Article]) -> tuple[list, str]:
+    from legal_rag.chunking import chunk_corpus, chunk_tag
+    chunks = chunk_corpus(corpus, **c.model_dump())
+    return chunks, chunk_tag(chunks, c.strategy, c.header)
+
+
+def _build(r, corpus: dict[str, D.Article], ch: tuple[list, str] | None = None):
     if r.type == "rerank":
         from legal_rag.rerank import RerankRetriever
-        return RerankRetriever(_build(r.base, corpus), corpus, r.model, depth=r.depth, max_len=r.max_len,
+        return RerankRetriever(_build(r.base, corpus, ch), corpus, r.model, depth=r.depth, max_len=r.max_len,
                                batch_size=r.batch_size, cache_only=r.cache_only,
                                mode=r.mode, win_words=r.win_words, win_overlap=r.win_overlap)
     if r.type == "hybrid":
         from legal_rag.retrievers.hybrid import HybridRetriever
 
-        return HybridRetriever([_build(c, corpus) for c in r.components], method=r.method,
+        return HybridRetriever([_build(c, corpus, ch) for c in r.components], method=r.method,
                                depth=r.depth, k_rrf=r.k_rrf, weights=r.weights, norm=r.norm)
     if r.type == "bm25":
         from legal_rag.retrievers.bm25 import BM25Retriever
@@ -100,11 +118,13 @@ def _build(r, corpus: dict[str, D.Article]):
         return BM25Retriever(
             corpus, tokenizer=r.tokenizer, k1=r.k1, b=r.b,
             stopword_df=r.stopword_df, strip_query=r.strip_query,
+            chunks=ch[0] if ch else None, chunk_tag=ch[1] if ch else "",
         )
     if r.type == "dense":
         from legal_rag.retrievers.dense import DenseRetriever
 
-        return DenseRetriever(corpus, r.model, mode=r.mode, max_len=r.max_len, backend=r.backend)
+        return DenseRetriever(corpus, r.model, mode=r.mode, max_len=r.max_len, backend=r.backend,
+                              chunk_tag=ch[1] if ch else None)
     raise ValueError(r.type)
 
 

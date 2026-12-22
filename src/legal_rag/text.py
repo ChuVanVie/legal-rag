@@ -72,28 +72,34 @@ def article_text(a: D.Article) -> str:
 
 def tokenize_corpus(name: str, corpus: dict[str, D.Article]) -> dict[str, list[str]]:
     """Tách từ cả kho, có cache. Cache chứa mọi điều của corpus gốc (kể cả alias)."""
+    return tokenize_texts(name, {a.id: article_text(a) for a in corpus.values()}, name)
+
+
+def tokenize_texts(name: str, texts: dict[str, str], cache_name: str) -> dict[str, list[str]]:
+    """Tách từ {id: văn bản} bằng tokenizer `name`, cache ở tokens/<cache_name>.jsonl."""
     if name in _DERIVED:
         src, f = _DERIVED[name]
-        return {aid: f(toks) for aid, toks in tokenize_corpus(src, corpus).items()}
-    path = TOKENS_DIR / f"{name}.jsonl"
+        src_cache = src + cache_name.removeprefix(name)
+        return {i: f(toks) for i, toks in tokenize_texts(src, texts, src_cache).items()}
+    path = TOKENS_DIR / f"{cache_name}.jsonl"
     cached: dict[str, list[str]] = {}
     if path.exists():
         with path.open(encoding="utf-8") as f:
             for line in f:
                 row = json.loads(line)
                 cached[row["id"]] = row["t"].split(" ") if row["t"] else []
-    missing = [a for a in corpus.values() if a.id not in cached]
+    missing = [i for i in texts if i not in cached]
     if missing:
         tok = TOKENIZERS[name]
         TOKENS_DIR.mkdir(parents=True, exist_ok=True)
         with path.open("a", encoding="utf-8") as f:
-            for i, a in enumerate(missing, 1):
-                toks = tok(article_text(a))
-                cached[a.id] = toks
-                f.write(json.dumps({"id": a.id, "t": " ".join(toks)}, ensure_ascii=False) + "\n")
+            for i, tid in enumerate(missing, 1):
+                toks = tok(texts[tid])
+                cached[tid] = toks
+                f.write(json.dumps({"id": tid, "t": " ".join(toks)}, ensure_ascii=False) + "\n")
                 if i % 5000 == 0:
-                    print(f"  [{name}] đã tách {i}/{len(missing)} điều", flush=True)
-    return {aid: cached[aid] for aid in corpus}
+                    print(f"  [{name}] đã tách {i}/{len(missing)} văn bản", flush=True)
+    return {i: cached[i] for i in texts}
 
 
 def doc_frequency(docs: Iterable[list[str]]) -> tuple[Counter, int]:

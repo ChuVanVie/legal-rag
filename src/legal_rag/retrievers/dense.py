@@ -123,20 +123,30 @@ def build_embeddings(model_name: str, mode: str, max_len: int = 512, batch_size:
             (out / f"windows_{max_len}.ids.json").write_text(json.dumps(owners), encoding="utf-8")
 
 
+def build_chunk_embeddings(model_name: str, chunks: list, tag: str, max_len: int = 512, batch_size: int = 16) -> None:
+    out = EMB_DIR / _slug(model_name)
+    out.mkdir(parents=True, exist_ok=True)
+    f = out / f"chunks_{tag}_{max_len}.npy"
+    if f.exists():
+        return
+    _, p_prefix = PREFIXES.get(model_name, ("", ""))
+    emb = _encode_blocks(load_model(model_name, max_len), [p_prefix + c.text for c in chunks], out, f.stem, batch_size)
+    np.save(f, emb)
+    f.with_suffix(".ids.json").write_text(json.dumps([c.article_id for c in chunks]), encoding="utf-8")
+
+
 class DenseRetriever:
     def __init__(self, corpus: dict[str, D.Article], model_name: str, mode: str = "truncate",
-                 max_len: int = 512, backend: str = "numpy"):
+                 max_len: int = 512, backend: str = "numpy", chunk_tag: str | None = None):
         out = EMB_DIR / _slug(model_name)
-        if not (out / f"first_{max_len}.npy").exists() or (
-            mode == "windows" and not (out / f"windows_{max_len}.npy").exists()
-        ):
-            raise FileNotFoundError(
-                f"chưa có embedding — chạy: python -m legal_rag.retrievers.dense {model_name} --mode {mode}")
-        emb = np.load(out / f"first_{max_len}.npy")
-        owners = json.loads((out / f"first_{max_len}.ids.json").read_text(encoding="utf-8"))
-        if mode == "windows":
-            emb = np.concatenate([emb, np.load(out / f"windows_{max_len}.npy")])
-            owners += json.loads((out / f"windows_{max_len}.ids.json").read_text(encoding="utf-8"))
+        if chunk_tag:
+            f = out / f"chunks_{chunk_tag}_{max_len}.npy"
+            if not f.exists():
+                raise FileNotFoundError(f"chưa có {f.name}: chạy python -m legal_rag.retrievers.dense <model> --chunks <config>")
+            emb = np.load(f)
+            owners = json.loads(f.with_suffix(".ids.json").read_text(encoding="utf-8"))
+        else:
+            emb, owners = self._load_articles(out, model_name, mode, max_len)
 
         # giữ các unit thuộc corpus đang dùng, gom liền nhau theo điều luật để max-pool bằng reduceat
         keep = [i for i, o in enumerate(owners) if o in corpus]
@@ -155,6 +165,20 @@ class DenseRetriever:
 
             self.index = faiss.IndexFlatIP(self.unit_emb.shape[1])
             self.index.add(self.unit_emb)
+
+    @staticmethod
+    def _load_articles(out: Path, model_name: str, mode: str, max_len: int) -> tuple[np.ndarray, list[str]]:
+        if not (out / f"first_{max_len}.npy").exists() or (
+            mode == "windows" and not (out / f"windows_{max_len}.npy").exists()
+        ):
+            raise FileNotFoundError(
+                f"chưa có embedding — chạy: python -m legal_rag.retrievers.dense {model_name} --mode {mode}")
+        emb = np.load(out / f"first_{max_len}.npy")
+        owners = json.loads((out / f"first_{max_len}.ids.json").read_text(encoding="utf-8"))
+        if mode == "windows":
+            emb = np.concatenate([emb, np.load(out / f"windows_{max_len}.npy")])
+            owners += json.loads((out / f"windows_{max_len}.ids.json").read_text(encoding="utf-8"))
+        return emb, owners
 
     def encode_queries(self, queries: list[str]) -> np.ndarray:
         return self.model.encode([self.q_prefix + q for q in queries], batch_size=64,
@@ -209,7 +233,16 @@ def main() -> None:
     p.add_argument("--mode", choices=["truncate", "windows"], default="truncate")
     p.add_argument("--max-len", type=int, default=512)
     p.add_argument("--batch-size", type=int, default=16)
+    p.add_argument("--chunks", help="config thí nghiệm có mục `chunking`: embed từng chunk thay vì cả điều")
     a = p.parse_args()
+    if a.chunks:
+        from legal_rag.experiment import load_config, make_chunks
+
+        cfg = load_config(a.chunks)
+        chunks, tag = make_chunks(cfg.chunking, D.load_corpus(drop_aliases=cfg.drop_aliases))
+        print(f"{len(chunks)} chunk, tag {tag}", flush=True)
+        build_chunk_embeddings(a.model, chunks, tag, a.max_len, a.batch_size)
+        return
     build_embeddings(a.model, a.mode, a.max_len, a.batch_size)
 
 

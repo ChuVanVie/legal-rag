@@ -1,0 +1,6 @@
+id: E31
+name: "BM25 E04, chunk: khoan, header: doc_title"
+hypothesis: "Thêm loại và số hiệu văn bản vào đầu chunk giúp câu hỏi có nhắc số hiệu văn bản."
+compare_to: E30
+chunking: {strategy: khoan, header: doc_title}
+retriever: {type: bm25, tokenizer: pyvi, k1: 0.6, b: 0.9}

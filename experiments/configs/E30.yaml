@@ -1,0 +1,6 @@
+id: E30
+name: "BM25 E04, chunk: khoan, header: title"
+hypothesis: "Mỗi khoản là một ý trọn vẹn, nên chi tiết hiếm nằm sâu trong điều dài không bị phạt độ dài. Rủi ro là câu hỏi cần từ khoá nằm ở nhiều khoản khác nhau."
+compare_to: E04
+chunking: {strategy: khoan, header: title}
+retriever: {type: bm25, tokenizer: pyvi, k1: 0.6, b: 0.9}
