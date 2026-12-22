@@ -1,0 +1,28 @@
+{
+  "id": "E38",
+  "split": "test",
+  "n_queries": 788,
+  "metrics": {
+    "recall@1": 0.6409,
+    "recall@5": 0.9226,
+    "recall@10": 0.948,
+    "recall@50": 0.981,
+    "recall@100": 0.9892,
+    "mrr@10": 0.7608,
+    "ndcg@10": 0.8067
+  },
+  "latency_ms": {
+    "p50": 3160.6,
+    "p95": 10000.98,
+    "n": 20
+  },
+  "build_s": 50.2,
+  "ranx_max_abs_diff": 1.1102230246251565e-16,
+  "compare": {
+    "to": "E37",
+    "delta_recall@5": 0.0051,
+    "p_value": 0.5785,
+    "wins": 17,
+    "losses": 13
+  }
+}

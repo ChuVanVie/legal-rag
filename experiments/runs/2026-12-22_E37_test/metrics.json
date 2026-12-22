@@ -1,0 +1,21 @@
+{
+  "id": "E37",
+  "split": "test",
+  "n_queries": 788,
+  "metrics": {
+    "recall@1": 0.6618,
+    "recall@5": 0.9175,
+    "recall@10": 0.948,
+    "recall@50": 0.981,
+    "recall@100": 0.9892,
+    "mrr@10": 0.7693,
+    "ndcg@10": 0.8129
+  },
+  "latency_ms": {
+    "p50": 40.95,
+    "p95": 54.39,
+    "n": 788
+  },
+  "build_s": 35.0,
+  "ranx_max_abs_diff": 1.1102230246251565e-16
+}

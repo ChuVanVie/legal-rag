@@ -49,6 +49,8 @@ Test có 788 câu.
 | T1-sàn | 2026-12-21 | E00 | .439 | .756 | .822 | .933 | .572 | .633 | Mức sàn (docs/03 phần C), không dùng để chọn gì |
 | **T2** | 2026-12-22 | **E27** (chốt giai đoạn 3, chính xác) | .636 | **.911** | .931 | .977 | .753 | .797 | So với T2-nhanh: +2.0 R@5, p=.023 (thắng 29, thua 13) |
 | T2-nhanh | 2026-12-22 | **E24** (chốt giai đoạn 3, nhanh) | .596 | **.891** | .931 | .977 | .721 | .772 | So với T1: +10.2 R@5, p=.0001 (thắng 85, thua 5) |
+| **T3** | 2026-12-22 | **E37** (chốt giai đoạn 4) | .662 | **.918** | .948 | .981 | .769 | .813 | So với T2-nhanh: +2.7 R@5, p=.003 (thắng 36, thua 14) |
+| T3-rerank | 2026-12-22 | E38 (E37 + rerank top 10) | .641 | .923 | .948 | .981 | .761 | .807 | So với T3: +0.5 R@5, p=.58 (thắng 17, thua 13); MRR −0.9, p=.39 |
 
 ## Bảng kết quả sinh câu trả lời (giai đoạn 5) — tập DEV
 
@@ -462,8 +464,17 @@ và các điều "Trách nhiệm của…" hoặc "Phạm vi điều chỉnh" gi
 - **Nhận xét:** trên nền E24, rerank thêm +2.6 R@5 và +4.0 MRR. Trên nền E37, phần thêm chỉ còn khoảng một nửa ở R@5, gần như bằng 0 ở MRR,
   và không còn ý nghĩa thống kê với 482 câu.
 
-### Kết luận giai đoạn 4 (trên dev, chưa chạy test)
+### Kết luận giai đoạn 4 (trên dev)
 - **Cấu hình đề xuất: E37**, không rerank. R@5 = .902, MRR@10 = .802, p50 51 ms. So với E24: +3.6 R@5 (p = .002), +4.7 MRR (p < .001).
 - **E37 so với E27:** +1.0 R@5 (p = .45), +0.7 MRR (p = .57). Chưa chứng minh được là hơn, nhưng nhanh hơn khoảng 80 lần.
 - **E38** là lựa chọn khi cần R@5 cao nhất và chấp nhận vài giây mỗi câu; lợi ích chưa chắc chắn.
 - **Bài học:** chia theo cấu trúc văn bản (khoản) cho cả hai hệ có lợi ngang với thêm một cross-encoder, mà gần như không tốn độ trễ khi truy vấn.
+
+### Mốc sau giai đoạn 4 — kết quả test
+- **Cấu hình retrieval chính thức: E37**, thay cho cả E24 lẫn E27. Test **R@5 = .918**, MRR@10 = .769, NDCG@10 = .813, p50 41 ms.
+- **So với E24:** +2.7 R@5 (p = .003), +4.9 MRR (p < .001). So với BM25 E04: +12.8 R@5 (p < .001).
+- **So với E27:** R@5 +0.7 (p = .44) và MRR +1.6 (p = .11), chưa đủ ý nghĩa thống kê; R@10 +1.7 (p = .011). Nhanh hơn khoảng 60 lần
+  (41 ms so với 2,5 giây).
+- **Bỏ rerank bằng MiniLM:** trên nền E37 nó không giúp gì rõ ràng trên test (R@5 +0.5, MRR −0.9, đều không có ý nghĩa thống kê) mà mất 3,2 giây mỗi câu
+  (p50; p95 10 giây, đo trên 20 câu). Một reranker mạnh hơn (E25, bge-reranker-v2-m3) vẫn có thể cho kết quả khác, chưa thử.
+- **Test chỉ chạy một lần** cho mỗi cấu hình, sau khi đã chốt trên train và dev.
