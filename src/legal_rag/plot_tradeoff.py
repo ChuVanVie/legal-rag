@@ -42,6 +42,7 @@ def main() -> None:
     p.add_argument("ids", nargs="+")
     p.add_argument("--out", default="docs/img/chat-luong-do-tre.png")
     p.add_argument("--labels", default="{}", help='JSON {"E04": "BM25"} để ghi chú thêm cạnh ID')
+    p.add_argument("--left", nargs="*", default=[], help="các ID đặt nhãn bên trái điểm, để khỏi đè nhau")
     args = p.parse_args()
     extra = json.loads(args.labels)
     pts = [load(i) for i in args.ids]
@@ -57,8 +58,9 @@ def main() -> None:
                        edgecolors=SURFACE, linewidths=2, zorder=3)
     for x in pts:
         label = x["id"] + (f" · {extra[x['id']]}" if x["id"] in extra else "")
-        ax.annotate(label, (x["ms"], x["r5"]), xytext=(7, 5), textcoords="offset points",
-                    color=TEXT, fontsize=8.5)
+        left = x["id"] in args.left
+        ax.annotate(label, (x["ms"], x["r5"]), xytext=(-7 if left else 7, 5), textcoords="offset points",
+                    ha="right" if left else "left", color=TEXT, fontsize=8.5)
 
     ax.set_xscale("log")
     ax.set_xlabel("Độ trễ p50 mỗi câu hỏi (ms, CPU, thang log)", color=TEXT2)
