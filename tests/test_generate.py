@@ -1,0 +1,72 @@
+from types import SimpleNamespace as NS
+
+import pytest
+
+from legal_rag import eval_generation as EG
+from legal_rag import generate as G
+from legal_rag.data import Article
+
+A = Article("100/2019/nđ-cp+5", "100/2019/nđ-cp", "5", "Điều 5. Xe ô tô", "1. Phạt lỗi đèn đỏ.")
+B = Article("1/2020/tt-bca+2", "1/2020/tt-bca", "2", "Điều 2. Khác", "Nội dung khác.")
+LONG = Article("x+1", "x", "1", "Điều 1", "\n".join(f"{i}. " + "từ " * 30 + ("nồng độ cồn" if i == 7 else "khác") for i in range(1, 11)))
+
+
+class FakeAPI:
+    def __init__(self, output, stop="end_turn"):
+        self.calls, self.output, self.stop = [], output, stop
+        self.messages = self
+
+    def parse(self, **kw):
+        self.calls.append(kw)
+        out = self.output(kw["output_format"]) if self.stop == "end_turn" else None
+        return NS(stop_reason=self.stop, parsed_output=out, usage=NS(input_tokens=1000, output_tokens=100))
+
+
+def answer(schema):
+    if schema is EG.Verdict:
+        return schema(reason="r", faithfulness=2, relevance=1)
+    return schema(answer="Phạt.", found=True, citations=[1, 1, 9])
+
+
+@pytest.fixture(autouse=True)
+def tmp_cache(tmp_path, monkeypatch):
+    monkeypatch.setattr(G, "GEN_DIR", tmp_path)
+
+
+def test_trich_dan_quy_ve_article_id_va_cache():
+    api = FakeAPI(answer)
+    g = G.generate(G.CachedClient("claude-opus-5-5", api), "đèn đỏ?", [A, B])
+    assert g.cited == [A.id] and g.invalid_citations == 1
+    assert g.cost("claude-opus-5-5") == pytest.approx(0.006)
+    G.generate(G.CachedClient("claude-opus-5-5", api), "đèn đỏ?", [A, B])  # client mới, đọc cache từ đĩa
+    assert len(api.calls) == 1
+    G.generate(G.CachedClient("claude-opus-5-5", api), "câu khác?", [A, B])
+    assert len(api.calls) == 2
+
+
+def test_bi_tu_choi_khong_vao_cache():
+    api = FakeAPI(answer, stop="refusal")
+    c = G.CachedClient("claude-opus-5-5", api)
+    assert G.generate(c, "q", [A]).status == "refusal" and not c.cache
+
+
+def test_dieu_dai_giu_khoan_lien_quan():
+    t = G.fit_article(LONG, "nồng độ cồn", 80)
+    assert "7. " in t and "nồng độ cồn" in t and G.SKIP_MARK in t
+    assert len(t.split()) < 120
+    assert G.fit_article(A, "q", 80) == A.text
+
+
+def test_nhom_tu_choi_khong_chua_dap_an():
+    run, qrels = {"q": ["g", "a", "b", "c"]}, {"q": {"g": 1}}
+    n, r = EG.make_cases(run, qrels, 1, 1, 2)
+    assert n["ctx"] == ["g", "a"] and r["ctx"] == ["a", "b"]
+
+
+def test_danh_gia_mot_cau():
+    api = FakeAPI(answer)
+    c, j = G.CachedClient("claude-opus-5-5", api), G.CachedClient("claude-haiku-5-5", api)
+    row = EG.evaluate_case({"qid": "q", "kind": "normal", "ctx": [A.id, B.id]}, c, j,
+                           {A.id: A, B.id: B}, {"q": "đèn đỏ?"}, {"q": {A.id: 1}}, 1200)
+    s = EG.summarize([row], c.model, j.model)
+    assert (s["citation_hit"], s["faithfulness"], s["relevance"]) == (1.0, 2, 1)

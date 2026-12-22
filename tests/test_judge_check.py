@@ -1,0 +1,38 @@
+import csv
+import json
+
+import pytest
+
+from legal_rag import judge_check as J
+from legal_rag.data import Article
+
+
+def test_kappa_tinh_tay():
+    # đồng ý 3/4; pe = 0.5*0.25 + 0.5*0.75 = 0.5 -> kappa = 0.5
+    po, k = J.agreement([2, 2, 0, 0], [2, 0, 0, 0])
+    assert (po, k) == (0.75, pytest.approx(0.5))
+    assert J.agreement([2, 2], [2, 2]) == (1.0, None)
+
+
+@pytest.mark.parametrize("sep", [",", ";"])
+def test_xuat_roi_so(tmp_path, monkeypatch, sep):
+    monkeypatch.setattr(J.D, "load_corpus", lambda: {"x+1": Article("x+1", "x", "1", "Điều 1", "a")})
+    rows = [{"qid": f"q{i}", "question": "hỏi, gì?", "answer": "đáp", "ctx": ["x+1"],
+             "verdict": {"reason": "BÍ MẬT", "faithfulness": 2, "relevance": 1}} for i in range(3)]
+    (tmp_path / "run.json").write_text(json.dumps(rows + [{"qid": "z"}]), encoding="utf-8")
+    (tmp_path / "metrics.json").write_text('{"max_words": 100}', encoding="utf-8")
+    J.export(tmp_path, 30)
+    assert "BÍ MẬT" not in (tmp_path / "cham_tay.md").read_text(encoding="utf-8")
+    with pytest.raises(SystemExit):
+        J.export(tmp_path, 30)  # không ghi đè phiếu
+    f = tmp_path / "cham_tay.csv"
+    data = list(csv.DictReader(f.open(encoding="utf-8-sig", newline="")))
+    for r, s in zip(data, "210"):
+        r["faithfulness"], r["relevance"] = "2", s
+    with f.open("w", newline="", encoding="utf-8-sig") as h:
+        w = csv.DictWriter(h, list(data[0]), delimiter=sep)
+        w.writeheader()
+        w.writerows(data)
+    out = J.compare(tmp_path)
+    assert out["faithfulness"]["agreement"] == 1 and out["relevance"]["agreement"] == 0.333
+    assert len(out["relevance"]["lech"]) == 2
