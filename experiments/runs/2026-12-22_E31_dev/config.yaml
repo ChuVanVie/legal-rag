@@ -1,0 +1,23 @@
+id: E31
+name: 'BM25 E04, chunk: khoan, header: doc_title'
+hypothesis: Thêm loại và số hiệu văn bản vào đầu chunk giúp câu hỏi có nhắc số hiệu
+  văn bản.
+compare_to: E30
+drop_aliases: true
+retriever:
+  type: bm25
+  tokenizer: pyvi
+  k1: 0.6
+  b: 0.9
+  stopword_df: null
+  strip_query: false
+chunking:
+  strategy: khoan
+  header: doc_title
+  max_words: 300
+  split_over: 200
+  size: 200
+  overlap: 50
+latency_n: null
+split: dev
+data_revision: 12d76d4d04b94ceada970fcfbe7fec20bfa97389

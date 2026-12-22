@@ -1,0 +1,39 @@
+id: E34
+name: E24 với BM25 theo khoản (E31), dense giữ nguyên cửa sổ (E11)
+hypothesis: BM25 theo khoản tốt hơn BM25 cả điều, và phần cải thiện này còn lại khi
+  gộp với dense (đã thấy trên train, +1,5 R@5).
+compare_to: E24
+drop_aliases: true
+retriever:
+  type: hybrid
+  components:
+  - type: bm25
+    tokenizer: pyvi
+    k1: 0.6
+    b: 0.9
+    stopword_df: null
+    strip_query: false
+    use_chunks: true
+  - type: dense
+    model: intfloat/multilingual-e5-small
+    mode: windows
+    max_len: 512
+    backend: numpy
+    use_chunks: false
+  method: weighted
+  depth: 100
+  k_rrf: 60
+  weights:
+  - 0.5
+  - 0.5
+  norm: zscore
+chunking:
+  strategy: khoan
+  header: doc_title
+  max_words: 300
+  split_over: 200
+  size: 200
+  overlap: 50
+latency_n: null
+split: dev
+data_revision: 12d76d4d04b94ceada970fcfbe7fec20bfa97389

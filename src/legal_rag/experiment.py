@@ -36,6 +36,7 @@ class BM25Config(BaseModel):
     b: float = 0.75
     stopword_df: float | None = None
     strip_query: bool = False
+    use_chunks: bool = True  # False: index cả điều dù thí nghiệm có mục `chunking`
 
 
 class DenseConfig(BaseModel):
@@ -44,6 +45,7 @@ class DenseConfig(BaseModel):
     mode: Literal["truncate", "windows"] = "truncate"
     max_len: int = 512
     backend: Literal["numpy", "faiss"] = "numpy"
+    use_chunks: bool = True  # False: index cả điều dù thí nghiệm có mục `chunking`
 
 
 class HybridConfig(BaseModel):
@@ -112,6 +114,8 @@ def _build(r, corpus: dict[str, D.Article], ch: tuple[list, str] | None = None):
 
         return HybridRetriever([_build(c, corpus, ch) for c in r.components], method=r.method,
                                depth=r.depth, k_rrf=r.k_rrf, weights=r.weights, norm=r.norm)
+    if not r.use_chunks:
+        ch = None
     if r.type == "bm25":
         from legal_rag.retrievers.bm25 import BM25Retriever
 

@@ -1,0 +1,23 @@
+id: E32
+name: 'BM25 E04, chunk: diem, header: title'
+hypothesis: Tách tiếp theo điểm giúp các điều xử phạt có nhiều hành vi, như Nghị định
+  100/2019.
+compare_to: E30
+drop_aliases: true
+retriever:
+  type: bm25
+  tokenizer: pyvi
+  k1: 0.6
+  b: 0.9
+  stopword_df: null
+  strip_query: false
+chunking:
+  strategy: diem
+  header: title
+  max_words: 300
+  split_over: 200
+  size: 200
+  overlap: 50
+latency_n: null
+split: dev
+data_revision: 12d76d4d04b94ceada970fcfbe7fec20bfa97389

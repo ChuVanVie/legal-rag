@@ -25,9 +25,13 @@ Dev có 482 câu. Mọi thí nghiệm dùng corpus đã bỏ alias (60.935 đi�
 | **E26** | 2026-12-21 | 3 | **E21 + chấm từng cửa sổ của điều dài (MaxP, 350 âm tiết)** | .706 | **.893** | .925 | .964 | .793 | .823 | 8.937 | E21 | +4.3 | ✓ p=.0001 |
 | **E27** | 2026-12-22 | 3 | **E26 với độ sâu 10 thay vì 20** | .709 | **.891** | .920 | .964 | .795 | .823 | 3.998 | E26 | −0.2 | ✗ p=1.0 |
 | E25 | | 3 | E26 với bge-reranker-v2-m3 (Colab) | | | | | | | | E26 | | |
-| E30 | | 4 | Chunking theo khoản | | | | | | | | | | |
+| E30 | 2026-12-22 | 4 | BM25 E04, chunk theo khoản, header tiêu đề | .625 | .833 | .896 | .943 | .724 | .763 | 4 | E04 | +1.9 | ✗ p=0.15 |
+| E31 | 2026-12-22 | 4 | E30 + số hiệu văn bản trong header | .628 | .833 | .900 | .945 | .729 | .768 | 4 | E30 | +0.0 | ✗ p=1.00 |
+| E32 | 2026-12-22 | 4 | E30 + tách khoản dài theo điểm | .607 | .833 | .891 | .945 | .710 | .752 | 5 | E30 | +0.0 | ✗ p=1.00 |
+| E33 | 2026-12-22 | 4 | BM25 E04, cửa sổ trượt 200/50 | .605 | .821 | .866 | .942 | .704 | .741 | 5 | E30 | −1.2 | ✗ p=0.28 |
+| E34 | 2026-12-22 | 4 | **E24 với BM25 theo khoản (E31)** | .673 | .882 | .923 | .968 | .769 | .804 | 34 | E24 | +1.7 | ✗ p=0.10 |
+| E35 | | 4 | Dense e5-small theo khoản (đang embed) | | | | | | | | E11 | | |
 
-(Các ID từ E30 trở đi chỉ là gợi ý, cứ thêm hoặc bớt tuỳ ý.)
 \* Hybrid chạy thử sớm ở giai đoạn 2 vì code đã sẵn. Giai đoạn 3 sẽ dò trọng số và đo đầy đủ.
 Độ trễ của dense đo từng câu một (encode câu hỏi cộng tìm kiếm) trên CPU. Số p50 của E22 (41 ms) bị nhiễu do máy bận nên ghi ≈30.
 
@@ -375,3 +379,42 @@ và các điều "Trách nhiệm của…" hoặc "Phạm vi điều chỉnh" gi
   Thứ tự E04 < E24 < E27 giữ nguyên. Với BM25 thì ngược lại, test thấp hơn dev: hai tập câu hỏi có đặc điểm khác nhau.
 - **Test chỉ chạy một lần** cho hai cấu hình này, sau khi đã chốt trên dev.
 - **Chưa làm:** E25 (bge-reranker-v2-m3) còn chờ chấm trên Colab. Nếu làm, chỉ so trên dev với E26.
+
+---
+
+## Giai đoạn 4 — Chunking
+
+### E30–E33 — Bốn cách chia, thử trên BM25
+- **Ngày:** 2026-12-22
+- **Cách làm:** index từng chunk, rồi quy về điều luật cha bằng điểm cao nhất (MaxP). k1, b giữ như E04, chưa dò lại cho chunk.
+- **Kết quả BM25 đứng riêng** (p so với E04; train 1.926 câu, dev 482 câu):
+
+  | | Cách chia | train R@5 | train MRR | dev R@5 | dev MRR | train R@5, đáp án dài / ngắn |
+  |---|---|---|---|---|---|---|
+  | E04 | cả điều | .777 | .636 | .814 | .681 | .782 / .774 |
+  | E30 | khoản, tiêu đề | **.818** | .680 | .833 | .724 | .846 / .801 |
+  | E31 | khoản, số hiệu + tiêu đề | .817 | .678 | .833 | .729 | .846 / .801 |
+  | E32 | khoản rồi điểm | .812 | .675 | .833 | .710 | .837 / .798 |
+  | E33 | cửa sổ 200/50 | .800 | .665 | .821 | .704 | .840 / .776 |
+
+  Trên train, cả bốn cách đều hơn E04 (p < .001). Trên dev, MRR tăng có ý nghĩa thống kê (p ≤ .016), R@5 thì chưa (p ≥ .14).
+- **Đưa vào hybrid E24** (thay thành phần BM25, dense giữ nguyên E11):
+
+  | BM25 theo | train R@5 | train MRR | p (R@5) | dev R@5 | dev MRR |
+  |---|---|---|---|---|---|
+  | cả điều (E24) | .854 | .726 | — | .865 | .755 |
+  | khoản, tiêu đề | .868 | .748 | .0025 | .872 | .767 |
+  | **khoản, số hiệu + tiêu đề (E34)** | **.869** | **.749** | .0015 | **.882** | **.769** |
+  | khoản rồi điểm | .868 | .748 | .002 | .868 | .760 |
+  | cửa sổ 200/50 | .865 | .735 | .005 | .866 | .766 |
+
+- **Nhận xét:**
+  - Điều dài hưởng lợi nhiều nhất (+6.4 R@5 trên train với E30): cả điều bị phạt độ dài, còn khoản thì không.
+  - Cửa sổ trượt giúp điều dài gần như chia theo khoản, nhưng hầu như không giúp điều ngắn. Chia theo cấu trúc giúp cả hai.
+  - Tách tiếp theo điểm không thêm gì. Trái với giả thuyết của E32.
+  - Thêm số hiệu văn bản gần như không đổi kết quả. Chọn E31 vì đứng đầu trong hybrid ở cả hai tập, nhưng khác biệt với E30 rất nhỏ.
+
+### E34 — Hybrid E24 với BM25 theo khoản
+- **Kết quả dev:** R@5 = .882 (+1.7 so với E24, p = .095; thắng 13, thua 5), MRR@10 = .769, độ trễ p50 34 ms.
+  Riêng dev chưa đủ ý nghĩa thống kê, nhưng trên train cùng thay đổi này cho +1.5 R@5 (p = .0015) và +2.2 MRR (p < .001).
+- **Bước tiếp theo:** E35, dense theo khoản. Đo được khoảng 22 chunk/giây trên CPU, 213.926 chunk mất khoảng 2 giờ 40 phút.

@@ -1,0 +1,6 @@
+id: E35
+name: Dense e5-small theo khoản, header số hiệu văn bản + tiêu đề
+hypothesis: Vector của một khoản tập trung vào một ý, nên chi tiết hiếm trong điều dài không bị pha loãng như ở cửa sổ 512 token của E11.
+compare_to: E11
+chunking: {strategy: khoan, header: doc_title}
+retriever: {type: dense, model: intfloat/multilingual-e5-small, max_len: 512}
