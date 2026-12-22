@@ -1,0 +1,41 @@
+id: E27
+name: E26 với độ sâu 10 thay vì 20
+hypothesis: Top 10 của E24 đã chứa đáp án ở 92,0% số câu. Tính từ cache của E26, độ
+  sâu 10 cho chất lượng gần như độ sâu 20 mà chỉ phải chấm một nửa số đoạn, nên độ
+  trễ giảm khoảng một nửa.
+compare_to: E26
+drop_aliases: true
+retriever:
+  type: rerank
+  base:
+    type: hybrid
+    components:
+    - type: bm25
+      tokenizer: pyvi
+      k1: 0.6
+      b: 0.9
+      stopword_df: null
+      strip_query: false
+    - type: dense
+      model: intfloat/multilingual-e5-small
+      mode: windows
+      max_len: 512
+      backend: numpy
+    method: weighted
+    depth: 100
+    k_rrf: 60
+    weights:
+    - 0.5
+    - 0.5
+    norm: zscore
+  model: cross-encoder/mmarco-mMiniLMv2-L12-H384-v1
+  depth: 10
+  max_len: 512
+  batch_size: 16
+  cache_only: true
+  mode: windows
+  win_words: 350
+  win_overlap: 50
+latency_n: 20
+split: dev
+data_revision: 12d76d4d04b94ceada970fcfbe7fec20bfa97389

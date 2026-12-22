@@ -23,6 +23,7 @@ Dev có 482 câu. Mọi thí nghiệm dùng corpus đã bỏ alias (60.935 đi�
 | **E24** | 2026-12-21 | 3 | **Hybrid z-score 0.5/0.5 (dò trên train, S30)** | .653 | **.865** | .920 | .964 | .755 | .792 | 29 | E23 | +0.5 | ✗ p=.37 |
 | E21 | 2026-12-21 | 3 | E24 + rerank top 20, MiniLM, cắt 512 token | .619 | .851 | .909 | .964 | .726 | .767 | 2.664 | E24 | −1.5 | ✗ p=.35 |
 | **E26** | 2026-12-21 | 3 | **E21 + chấm từng cửa sổ của điều dài (MaxP, 350 âm tiết)** | .706 | **.893** | .925 | .964 | .793 | .823 | 8.937 | E21 | +4.3 | ✓ p=.0001 |
+| **E27** | 2026-12-22 | 3 | **E26 với độ sâu 10 thay vì 20** | .709 | **.891** | .920 | .964 | .795 | .823 | 3.998 | E26 | −0.2 | ✗ p=1.0 |
 | E25 | | 3 | E26 với bge-reranker-v2-m3 (Colab) | | | | | | | | E26 | | |
 | E30 | | 4 | Chunking theo khoản | | | | | | | | | | |
 
@@ -341,3 +342,22 @@ và các điều "Trách nhiệm của…" hoặc "Phạm vi điều chỉnh" gi
   - E25: reranker lớn bge-reranker-v2-m3, chấm trên Colab bằng `notebooks/colab_rerank.ipynb` với `pairs_E25_dev.jsonl`.
   - Chọn cấu hình chính thức: E24 (nhanh) hay E26/E25 (chính xác)? Câu trả lời tuỳ vào ngân sách độ trễ của giai đoạn 7.
   - Chưa chạy test.
+
+### E27 — Rerank 10 ứng viên thay vì 20
+- **Ngày:** 2026-12-22
+- **Giả thuyết:** Top 10 của E24 đã chứa đáp án ở 92,0% số câu, nên rerank ít ứng viên hơn sẽ nhanh hơn mà mất ít chất lượng.
+- **Dò độ sâu trên dev** (tính từ cache của E26, không phải chấm lại):
+
+  | Độ sâu | R@1 | R@5 | MRR@10 | p so với E24 (R@5) | Số đoạn phải chấm mỗi câu (trung vị / p95) |
+  |---|---|---|---|---|---|
+  | 20 (E26) | .706 | .893 | .793 | .019 | 51 / 129 |
+  | 15 | .706 | .891 | .794 | .030 | 37 / 101 |
+  | **10 (E27)** | .709 | **.891** | .795 | .021 | **25 / 71** |
+  | 7 | .709 | .888 | .795 | .013 | 17 / 50 |
+  | 5 | .709 | .865 | .789 | 1.0 | 11 / 40 |
+
+- **Kết quả:** R@5 = .891 (−0.2 so với E26, p = 1.0; thắng 3, thua 4). Độ trễ đo thật p50 **4,0 giây**, p95 10,4 giây
+  (E26: 8,9 và 23,5 giây, cùng 20 câu hỏi).
+- **Giả thuyết đúng không?** Đúng. Ở độ sâu 5, R@5 bằng đúng E24 là điều hiển nhiên: chỉ xếp lại trong top 5 thì tập top 5 không đổi.
+- **Lưu ý:** độ sâu được chọn trên dev, nhưng khoảng 7–20 rất phẳng nên rủi ro chọn theo nhiễu là nhỏ.
+- **Bài học:** Độ trễ tỉ lệ với số đoạn phải chấm, và độ sâu là cách giảm rẻ nhất. Nên dò nó trước khi nghĩ đến model nhỏ hơn.
