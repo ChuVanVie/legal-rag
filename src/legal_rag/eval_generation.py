@@ -4,6 +4,8 @@
     uv run python -m legal_rag.eval_generation E37 --n 100 --k 5
     # chạy thật (tốn tiền)
     uv run python -m legal_rag.eval_generation E37 --n 100 --k 5 --yes-spend
+    # miễn phí, model chạy trên máy, không giám khảo
+    uv run python -m legal_rag.eval_generation E37 --n 3 --refusal 2 --k 3 --model gemma-4-e4b-q4 --judge none
 
 Ngữ cảnh lấy từ run.json đã có của một thí nghiệm retrieval trên dev, nên không phải chạy lại retrieval.
 Hai nhóm câu hỏi:
@@ -16,6 +18,7 @@ Hai nhóm câu hỏi:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime as dt
 import json
 import random
@@ -27,6 +30,7 @@ from pydantic import BaseModel
 from legal_rag import data as D
 from legal_rag.experiment import RUNS_DIR, latest_run_dir, load_run
 from legal_rag.generate import MODEL, PRICES, SYSTEM, CachedClient, Generated, build_prompt, generate
+from legal_rag.local_llm import LOCAL_MODELS, LocalAPI
 
 JUDGE_MODEL = "claude-haiku-5-5"
 JUDGE_SYSTEM = """Bạn chấm câu trả lời của một hệ thống hỏi đáp pháp luật. Bạn nhận các nguồn, câu hỏi và câu trả lời.
@@ -81,16 +85,27 @@ def summarize(rows: list[dict], model: str, judge_model: str) -> dict:
     }
 
 
-def evaluate_case(case: dict, client: CachedClient, judge: CachedClient, corpus, queries, qrels, max_words: int) -> dict:
+def evaluate_case(case: dict, client: CachedClient, judge: CachedClient | None, corpus, queries, qrels, max_words: int) -> dict:
     q, gold = queries[case["qid"]], set(qrels[case["qid"]])
     arts = [corpus[d] for d in case["ctx"]]
     g: Generated = generate(client, q, arts, max_words)
     row = case | g.__dict__ | {"question": q, "gold": sorted(gold), "gold_in_context": bool(gold & set(case["ctx"])),
                                "citation": citation_scores(g.cited, gold), "usd": g.cost(client.model)}
-    if case["kind"] == "normal" and g.status == "ok" and g.found:
+    if judge and case["kind"] == "normal" and g.status == "ok" and g.found:
         prompt = f"{build_prompt(q, arts, max_words)}\n\n<cau_tra_loi>{g.answer}</cau_tra_loi>"
         row["verdict"] = judge.ask(JUDGE_SYSTEM, prompt, Verdict)["output"]
     return row
+
+
+def run_cases(cases, a, api, corpus, queries, qrels) -> list[dict]:
+    client, judge = (None if m == "none" else CachedClient(m, api, "none" if a.no_think else "medium") if m in LOCAL_MODELS
+                     else CachedClient(m) for m in (a.model, a.judge))
+    rows = []
+    for i, c in enumerate(cases, 1):
+        rows.append(evaluate_case(c, client, judge, corpus, queries, qrels, a.max_words))
+        if i % 10 == 0 or api:
+            print(f"  {i}/{len(cases)}  {rows[-1]['seconds']:.0f}s  đã tốn {sum(r['usd'] for r in rows):.2f} USD (chưa tính giám khảo)", flush=True)
+    return rows
 
 
 def main() -> None:
@@ -101,8 +116,9 @@ def main() -> None:
     p.add_argument("--k", type=int, default=5)
     p.add_argument("--max-words", type=int, default=1200, help="số âm tiết tối đa cho mỗi điều luật")
     p.add_argument("--model", default=MODEL, choices=list(PRICES))
-    p.add_argument("--judge", default=JUDGE_MODEL, choices=list(PRICES))
+    p.add_argument("--judge", default=JUDGE_MODEL, choices=[*PRICES, "none"])
     p.add_argument("--yes-spend", action="store_true", help="xác nhận gọi API thật (tốn tiền)")
+    p.add_argument("--no-think", action="store_true", help="model trên máy: trả lời ngay, không suy nghĩ trước")
     a = p.parse_args()
 
     corpus, queries, qrels = D.load_corpus(), D.load_queries("dev"), D.load_qrels("dev")
@@ -110,23 +126,21 @@ def main() -> None:
     prompts = [build_prompt(queries[c["qid"]], [corpus[d] for d in c["ctx"]], a.max_words) for c in cases]
     words = [len((SYSTEM + x).split()) for x in prompts]
     pi, po = PRICES[a.model]
-    ji, jo = PRICES[a.judge]
+    ji, jo = PRICES.get(a.judge, (0.0, 0.0))
+    paid = [m for m in (a.model, a.judge) if m != "none" and m not in LOCAL_MODELS]
     # chưa đo được: giả định 2-3 token mỗi âm tiết, 500-1500 token ra (gồm cả suy nghĩ)
     lo, hi = ((sum(words) * t * (pi + ji * a.n / len(cases)) + len(cases) * o * (po + jo)) / 1e6 for t, o in ((2, 500), (3, 1500)))
     print(f"{len(cases)} câu trả lời + tối đa {a.n} lần chấm; ngữ cảnh trung vị {st.median(words):.0f} âm tiết, dài nhất {max(words)}")
     print(f"chi phí ước tính thô: {lo:.2f}-{hi:.2f} USD ({a.model} + {a.judge})")
-    if not a.yes_spend:
+    if paid and not a.yes_spend:
         print("Chưa gọi API. Thêm --yes-spend để chạy thật.")
         return
 
-    client, judge = CachedClient(a.model), CachedClient(a.judge)
-    rows = []
-    for i, c in enumerate(cases, 1):
-        rows.append(evaluate_case(c, client, judge, corpus, queries, qrels, a.max_words))
-        if i % 10 == 0:
-            print(f"  {i}/{len(cases)}  đã tốn {sum(r['usd'] for r in rows):.2f} USD (chưa tính giám khảo)", flush=True)
-    out = summarize(rows, a.model, a.judge) | {"run_id": a.run_id, "k": a.k, "max_words": a.max_words}
-    d = RUNS_DIR / f"{dt.date.today():%Y-%m-%d}_GEN_{a.run_id}_k{a.k}_{a.model}_dev"
+    local = next((m for m in (a.model, a.judge) if m in LOCAL_MODELS), None)
+    with LocalAPI(local, think=not a.no_think) if local else contextlib.nullcontext() as api:
+        rows = run_cases(cases, a, api, corpus, queries, qrels)
+    out = summarize(rows, a.model, a.judge) | {"run_id": a.run_id, "k": a.k, "max_words": a.max_words, "no_think": a.no_think}
+    d = RUNS_DIR / f"{dt.date.today():%Y-%m-%d}_GEN_{a.run_id}_k{a.k}_{a.model}{'-nothink' if a.no_think else ''}_dev"
     d.mkdir(parents=True, exist_ok=True)
     (d / "metrics.json").write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
     (d / "run.json").write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")

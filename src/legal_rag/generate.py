@@ -26,7 +26,8 @@ from legal_rag.text import tok_syllable
 GEN_DIR = D.PROCESSED_DIR / "generation"
 MODEL = "claude-opus-5-5"
 # USD cho 1 triệu token (vào, ra). Haiku 5.5: giá cho prompt đến 100.000 token.
-PRICES = {"claude-opus-5-5": (4.0, 20.0), "claude-opus-5-6": (4.0, 20.0), "claude-haiku-5-5": (0.1, 0.5)}
+PRICES = {"claude-opus-5-5": (4.0, 20.0), "claude-opus-5-6": (4.0, 20.0), "claude-haiku-5-5": (0.1, 0.5),
+          "gemma-4-e4b-q4": (0.0, 0.0)}  # chạy trên máy, xem local_llm.py
 SKIP_MARK = "[… lược bớt các khoản khác …]"
 
 SYSTEM = """Bạn trả lời câu hỏi pháp luật Việt Nam, chỉ dựa trên các điều luật được cung cấp trong thẻ <nguon>.
