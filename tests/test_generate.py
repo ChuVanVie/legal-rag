@@ -50,11 +50,29 @@ def test_bi_tu_choi_khong_vao_cache():
     assert G.generate(c, "q", [A]).status == "refusal" and not c.cache
 
 
+def test_v2_kiem_tung_doan_chep_va_tu_ghi_ten_dieu():
+    def out(schema):
+        return schema(quotes=[{"source": 1, "text": "Phạt lỗi  đèn đỏ"}, {"source": 2, "text": "bịa"}, {"source": 7, "text": "x"}],
+                      found=True, answer="Bị phạt [1]. Khác [1, 7].")
+    g = G.generate_v2(G.CachedClient("claude-opus-5-5", FakeAPI(out)), "đèn đỏ?", [A, B])
+    assert [q["valid"] for q in g.quotes] == [True, False, False]
+    assert g.cited == [A.id, B.id] and g.invalid_citations == 1
+    assert "– Điều 5]" in g.answer and "nguồn 7 không tồn tại" in g.answer
+
+
 def test_dieu_dai_giu_khoan_lien_quan():
     t = G.fit_article(LONG, "nồng độ cồn", 80)
     assert "7. " in t and "nồng độ cồn" in t and G.SKIP_MARK in t
     assert len(t.split()) < 120
     assert G.fit_article(A, "q", 80) == A.text
+
+
+def test_fit_diem_giu_muc_phat_cua_dung_khoan():
+    text = "\n".join(f"{i}. Phạt tiền {i} triệu đồng đối với hành vi:\n" + "\n".join(
+        f"{c}) {'sửa chữa xe trên hè phố' if (i, c) == (5, 'b') else 'hành vi khác số ' + str(i)} " + "từ " * 20 for c in "abc") for i in range(1, 9))
+    t = G.fit_diem(Article("x+1", "x", "1", "Điều 1", "Đoạn dẫn.\n" + text), "sửa chữa xe trên hè phố", 60)
+    assert t.startswith("Đoạn dẫn.") and "5. Phạt tiền 5 triệu" in t and "b) sửa chữa xe" in t and "a) hành vi khác số 5" not in t
+    assert "1. Phạt tiền 1 triệu" not in t or len(t.split()) < 120
 
 
 def test_nhom_tu_choi_khong_chua_dap_an():

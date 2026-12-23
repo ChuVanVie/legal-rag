@@ -56,7 +56,7 @@ Test có 788 câu.
 
 | ID | Ngày | Retrieval | Model sinh | k ngữ cảnh | Trích dẫn đúng | Bám nguồn (TB 0–2) | Đúng câu hỏi (TB 0–2) | Biết từ chối | Token vào/câu | Token ra/câu | Chi phí/câu | p50 s |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| G1 (tạm, 19/30 câu) | 2026-12-22 | E37 | Gemma 4 E4B 4-bit, trên máy, không suy nghĩ | 5 | 16/16 khi nguồn có đáp án; 16/19 tính chung | chưa chấm | chưa chấm | chưa đo | 3.786 | 153 | 0 đồng | 121 |
+| G1 | 2026-12-23 | E37 | Gemma 4 E4B 4-bit, trên máy, không suy nghĩ, prompt v1 | 5 | 24/25 khi nguồn có đáp án; 24/30 tính chung | chưa chấm | chưa chấm | 7/15 | 4.023 | 189 | 0 đồng | 130 |
 
 ---
 
@@ -483,24 +483,45 @@ và các điều "Trách nhiệm của…" hoặc "Phạm vi điều chỉnh" gi
 
 ## Giai đoạn 5 — Sinh câu trả lời
 
-### G1 — Gemma 4 E4B chạy trên máy (kết quả tạm, 19/30 câu)
-- **Ngày:** 2026-12-22. Lần chạy bị ngắt giữa chừng vì máy thiếu RAM; các câu đã trả lời được lưu, chạy lại sẽ tiếp tục.
+### G1 — Gemma 4 E4B chạy trên máy, prompt v1
+- **Ngày:** 2026-12-22 đến 2026-12-23. 30 câu thường và 15 câu bị bỏ đáp án khỏi nguồn.
 - **Cấu hình:** ngữ cảnh là top 5 của E37, tối đa 1.200 âm tiết mỗi điều; Gemma 4 E4B 4-bit qua llama.cpp trên CPU i3-10100.
 - **Suy nghĩ trước khi trả lời:** trên 4 ca thử (k = 3), tắt suy nghĩ giảm từ 49–285 xuống 30–75 giây mỗi câu mà không thấy kém đi.
   Mẫu quá nhỏ để kết luận.
-- **Kết quả tự động:** nguồn có đáp án ở 16/19 câu, và cả 16 câu đó model đều dẫn đúng điều luật, không câu nào từ chối nhầm.
-  Ở 3 câu còn lại, model từ chối 2 câu (đúng) và trả lời 1 câu bằng điều luật chung hơn.
-- **Đọc tay 17 câu có trả lời, đối chiếu nguồn** (một người đọc, là Claude, không phải bạn): dẫn đúng điều luật **không** đồng nghĩa với trả lời đúng.
+- **Kết quả tự động:** nguồn có đáp án ở 25/30 câu; model dẫn đúng điều luật ở 24/25, từ chối nhầm 1.
+  Nhóm bỏ đáp án: từ chối 7/15. Đọc 8 câu còn lại: khoảng 5 câu trả lời có cơ sở từ điều luật khác (qrels không ghi),
+  3 câu lạc đề và đáng lẽ phải từ chối.
+- **Đọc các câu có trả lời, đối chiếu nguồn ở những câu đáng ngờ** (Claude đọc, chưa có người chấm): dẫn đúng điều luật **không** đồng nghĩa với trả lời đúng.
 
   | Lỗi | Câu | Mô tả |
   |---|---|---|
   | Sai số tiền | đèn chiếu sáng gần, xa | Dẫn khoản 3 Điều 5 NĐ 100/2019 nhưng ghi mức phạt của khoản 4 (1–2 triệu thay vì 800 nghìn–1 triệu). Cũng không nói rõ mức 100–200 nghìn chỉ áp dụng cho xe máy |
   | Bỏ sót khoản cần nhất | người bị kiện khi sáp nhập địa giới | Đúng Điều 59 nhưng dùng khoản 3–4 (sáp nhập cơ quan), bỏ khoản 5 nói thẳng về địa giới hành chính |
   | Trả lời dở dang | thiết bị đầu cuối | Kết thúc ở dấu hai chấm, không có nội dung |
+  | Kết luận ngược | sửa xe trên hè phố | Nói là được phép, trong khi điều luật nó dẫn phạt hành vi này |
+  | Ghi nhầm số điều | chương trình giáo dục | Ghi "Điều 2, Điều 3" (là số khoản) thay vì Điều 31 |
   | Thiếu đáp án do tìm kiếm | anh chị em trong gia đình | Điều đúng (105) đứng hạng 8, ngoài top 5 |
   | Quên ghi căn cứ trong câu trả lời | 3 câu | Danh sách trích dẫn vẫn đúng, chỉ thiếu trong phần chữ |
 
 - **Lỗi tìm kiếm đáng chú ý:** hai câu về phí Bảo tàng Dân tộc học có đáp án ở hạng 18 và 21, vì Điều 4 Thông tư 160/2016 không nhắc tên bảo tàng.
   Tên đó chỉ có thể nằm ở tiêu đề văn bản, thứ mà corpus không có.
 - **Sửa bộ đánh giá:** nhóm từ chối giờ chỉ lấy câu có đáp án trong top k. Trước đó, câu mà tìm kiếm đã trượt bị tính ở cả hai nhóm.
-- **Bước tiếp theo:** chạy nốt các câu còn lại, rồi sửa prompt cho ba loại lỗi đầu và so trên cùng bộ câu hỏi.
+
+### G2 — Prompt v2: chép bằng chứng trước, ngữ cảnh gọn đến từng điểm
+- **Thay đổi:** (1) model chép nguyên văn đoạn luật rồi mới trả lời, code kiểm đoạn chép có thật trong nguồn;
+  (2) model chỉ ghi số nguồn, code tự điền tên văn bản và số điều; (3) điều dài chỉ giữ các điểm khớp câu hỏi, luôn kèm dòng
+  mức phạt của đúng khoản đó, tối đa 400 âm tiết mỗi điều.
+- **Thử trên 7 câu lỗi của G1:**
+
+  | Câu | G1 | (1)+(2) | (1)+(2)+(3) |
+  |---|---|---|---|
+  | Đèn chiếu sáng gần, xa | sai số tiền | đúng | đúng |
+  | Người bị kiện, địa giới | sót khoản 5 | đúng | đúng |
+  | Thiết bị đầu cuối | dở dang | đủ | đủ |
+  | Chương trình giáo dục | nhầm số điều | đúng | đúng |
+  | Sửa xe trên hè phố | kết luận ngược | nhầm khoản | đúng |
+  | Bộ phận giảm thanh xe máy | từ chối | sai mức phạt | đúng mức xe máy, nhưng ghi thêm mức của máy kéo cho xe máy |
+  | Dữ liệu thủy sản (bỏ đáp án) | lạc đề | lạc đề | lạc đề |
+
+- **Thời gian:** 7 câu này mất 100–244 giây với (3), so với 181–373 giây khi chưa có (3).
+- **Chưa kết luận được v2 tốt hơn:** prompt được sửa theo chính các câu này. Cần so trên câu mới (`--skip 30`).

@@ -29,7 +29,7 @@ STOP = {"stop": "end_turn", "length": "max_tokens"}
 
 
 class LocalAPI:
-    def __init__(self, model: str, port: int = 8089, ctx: int = 16384, threads: int = 4, max_tokens: int = 1500, think: bool = True):
+    def __init__(self, model: str, port: int = 8089, ctx: int = 12288, threads: int = 4, max_tokens: int = 1500, think: bool = True):
         self.model, self.max_tokens = model, max_tokens
         self.url = f"http://127.0.0.1:{port}"
         self.cmd = [str(LOCAL_DIR / "llama" / "llama-server.exe"), "-m", str(LOCAL_DIR / LOCAL_MODELS[model]),

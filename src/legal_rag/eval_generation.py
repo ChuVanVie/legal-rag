@@ -29,7 +29,7 @@ from pydantic import BaseModel
 
 from legal_rag import data as D
 from legal_rag.experiment import RUNS_DIR, latest_run_dir, load_run
-from legal_rag.generate import MODEL, PRICES, SYSTEM, CachedClient, Generated, build_prompt, generate
+from legal_rag.generate import MODEL, PRICES, SYSTEM, CachedClient, Generated, build_prompt, generate, generate_v2
 from legal_rag.local_llm import LOCAL_MODELS, LocalAPI
 
 JUDGE_MODEL = "claude-haiku-5-5"
@@ -53,9 +53,10 @@ def citation_scores(cited: list[str], gold: set[str]) -> dict[str, float]:
     return {"hit": float(hit > 0), "precision": hit / len(cited) if cited else 0.0, "recall": hit / len(gold)}
 
 
-def make_cases(run: dict, qrels: dict, n: int, n_refusal: int, k: int, seed: int = D.SEED) -> list[dict]:
+def make_cases(run: dict, qrels: dict, n: int, n_refusal: int, k: int, seed: int = D.SEED, skip: int = 0) -> list[dict]:
     ids = sorted(qrels)
     random.Random(seed).shuffle(ids)
+    ids = ids[skip:]
     cases = [{"qid": q, "kind": "normal", "ctx": run[q][:k]} for q in ids[:n]]
     # chỉ lấy câu có đáp án trong top k: nếu không, bỏ đáp án đi thì ngữ cảnh y hệt nhóm thường và bị tính hai lần
     found = [q for q in ids if set(run[q][:k]) & set(qrels[q])]
@@ -77,6 +78,7 @@ def summarize(rows: list[dict], model: str, judge_model: str) -> dict:
         "citation_precision": mean([r["citation"]["precision"] for r in normal if r["cited"]]),
         "faithfulness": mean([r["verdict"]["faithfulness"] for r in judged]),
         "relevance": mean([r["verdict"]["relevance"] for r in judged]),
+        "quote_valid": mean([float(x["valid"]) for r in normal for x in r.get("quotes") or []]),
         "refusal_rate": mean([float(not r["found"]) for r in ref]),
         "false_refusal_when_gold_in_context": mean([float(not r["found"]) for r in has_gold]),
         "input_tokens": mean([r["input_tokens"] for r in normal]),
@@ -87,15 +89,15 @@ def summarize(rows: list[dict], model: str, judge_model: str) -> dict:
     }
 
 
-def evaluate_case(case: dict, client: CachedClient, judge: CachedClient | None, corpus, queries, qrels, max_words: int) -> dict:
+def evaluate_case(case: dict, client: CachedClient, judge: CachedClient | None, corpus, queries, qrels, max_words: int, prompt: str = "v1") -> dict:
     q, gold = queries[case["qid"]], set(qrels[case["qid"]])
     arts = [corpus[d] for d in case["ctx"]]
-    g: Generated = generate(client, q, arts, max_words)
+    g: Generated = {"v1": generate, "v2": generate_v2}[prompt](client, q, arts, max_words)
     row = case | g.__dict__ | {"question": q, "gold": sorted(gold), "gold_in_context": bool(gold & set(case["ctx"])),
                                "citation": citation_scores(g.cited, gold), "usd": g.cost(client.model)}
     if judge and case["kind"] == "normal" and g.status == "ok" and g.found:
-        prompt = f"{build_prompt(q, arts, max_words)}\n\n<cau_tra_loi>{g.answer}</cau_tra_loi>"
-        row["verdict"] = judge.ask(JUDGE_SYSTEM, prompt, Verdict)["output"]
+        text = f"{build_prompt(q, arts, max_words)}\n\n<cau_tra_loi>{g.answer}</cau_tra_loi>"
+        row["verdict"] = judge.ask(JUDGE_SYSTEM, text, Verdict)["output"]
     return row
 
 
@@ -104,7 +106,7 @@ def run_cases(cases, a, api, corpus, queries, qrels) -> list[dict]:
                      else CachedClient(m) for m in (a.model, a.judge))
     rows = []
     for i, c in enumerate(cases, 1):
-        rows.append(evaluate_case(c, client, judge, corpus, queries, qrels, a.max_words))
+        rows.append(evaluate_case(c, client, judge, corpus, queries, qrels, a.max_words, a.prompt))
         if i % 10 == 0 or api:
             print(f"  {i}/{len(cases)}  {rows[-1]['seconds']:.0f}s  đã tốn {sum(r['usd'] for r in rows):.2f} USD (chưa tính giám khảo)", flush=True)
     return rows
@@ -124,7 +126,7 @@ def run_cached(cases, a, corpus, queries, qrels) -> list[dict]:
     rows = []
     for c in cases:
         try:
-            rows.append(evaluate_case(c, client, judge, corpus, queries, qrels, a.max_words))
+            rows.append(evaluate_case(c, client, judge, corpus, queries, qrels, a.max_words, a.prompt))
         except LookupError:
             pass
     return rows
@@ -135,7 +137,9 @@ def main() -> None:
     p.add_argument("run_id", help="thí nghiệm retrieval trên dev dùng làm ngữ cảnh, ví dụ E37")
     p.add_argument("--n", type=int, default=100)
     p.add_argument("--refusal", type=int, default=50)
+    p.add_argument("--skip", type=int, default=0, help="bỏ qua n câu đầu, để lấy câu chưa dùng khi sửa prompt")
     p.add_argument("--k", type=int, default=5)
+    p.add_argument("--prompt", default="v1", choices=["v1", "v2"])
     p.add_argument("--max-words", type=int, default=1200, help="số âm tiết tối đa cho mỗi điều luật")
     p.add_argument("--model", default=MODEL, choices=list(PRICES))
     p.add_argument("--judge", default=JUDGE_MODEL, choices=[*PRICES, "none"])
@@ -145,7 +149,7 @@ def main() -> None:
     a = p.parse_args()
 
     corpus, queries, qrels = D.load_corpus(), D.load_queries("dev"), D.load_qrels("dev")
-    cases = make_cases(load_run(latest_run_dir(a.run_id, "dev")), qrels, a.n, a.refusal, a.k)
+    cases = make_cases(load_run(latest_run_dir(a.run_id, "dev")), qrels, a.n, a.refusal, a.k, skip=a.skip)
     prompts = [build_prompt(queries[c["qid"]], [corpus[d] for d in c["ctx"]], a.max_words) for c in cases]
     words = [len((SYSTEM + x).split()) for x in prompts]
     pi, po = PRICES[a.model]
@@ -166,8 +170,8 @@ def main() -> None:
     local = next((m for m in (a.model, a.judge) if m in LOCAL_MODELS), None)
     with LocalAPI(local, think=not a.no_think) if local else contextlib.nullcontext() as api:
         rows = run_cases(cases, a, api, corpus, queries, qrels)
-    out = summarize(rows, a.model, a.judge) | {"run_id": a.run_id, "k": a.k, "max_words": a.max_words, "no_think": a.no_think}
-    d = RUNS_DIR / f"{dt.date.today():%Y-%m-%d}_GEN_{a.run_id}_k{a.k}_{a.model}{'-nothink' if a.no_think else ''}_dev"
+    out = summarize(rows, a.model, a.judge) | {"run_id": a.run_id, "k": a.k, "max_words": a.max_words, "no_think": a.no_think, "prompt": a.prompt, "skip": a.skip}
+    d = RUNS_DIR / f"{dt.date.today():%Y-%m-%d}_GEN_{a.run_id}_k{a.k}_{a.model}{'-nothink' if a.no_think else ''}{'' if a.prompt == 'v1' else '-' + a.prompt}{f'-skip{a.skip}' if a.skip else ''}_dev"
     d.mkdir(parents=True, exist_ok=True)
     (d / "metrics.json").write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
     (d / "run.json").write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")

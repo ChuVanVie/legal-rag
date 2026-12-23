@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 import time
 from collections import Counter
 from dataclasses import dataclass
@@ -40,6 +41,25 @@ SYSTEM = """Bạn trả lời câu hỏi pháp luật Việt Nam, chỉ dựa tr
 - Dòng "[… lược bớt các khoản khác …]" nghĩa là điều luật còn nội dung không được đưa vào. Nếu câu trả lời có thể nằm ở phần đó, hãy nói rõ."""
 
 
+SYSTEM_V2 = """Bạn trả lời câu hỏi pháp luật Việt Nam, chỉ dựa trên các điều luật trong thẻ <nguon>. Không dùng kiến thức bên ngoài.
+
+Làm theo thứ tự:
+1. quotes: chép nguyên văn những câu trong nguồn trả lời trực tiếp câu hỏi, từng chữ như trong nguồn. Với mức phạt, chép cả câu nêu số tiền ở đầu khoản lẫn điểm nêu hành vi trong chính khoản đó. Nếu một điều có nhiều khoản gần giống nhau, chọn khoản nói đúng đối tượng và tình huống được hỏi.
+2. found: true chỉ khi quotes thật sự trả lời được câu hỏi. Nguồn cùng chủ đề nhưng không trả lời câu hỏi thì found = false và quotes rỗng.
+3. answer: viết câu trả lời đầy đủ, chỉ dùng nội dung trong quotes. Trả lời thẳng câu hỏi trước, rồi nêu điều kiện, ngoại lệ và đối tượng áp dụng (ví dụ xe máy hay ô tô). Hành vi bị xử phạt nghĩa là không được làm. Sau mỗi ý ghi số nguồn trong ngoặc vuông, ví dụ [1]. Nếu found = false, nói là không tìm thấy quy định phù hợp trong các điều luật được cung cấp."""
+
+
+class Quote(BaseModel):
+    source: int = Field(description="số thứ tự nguồn")
+    text: str = Field(description="đoạn chép nguyên văn")
+
+
+class AnswerV2(BaseModel):
+    quotes: list[Quote]
+    found: bool
+    answer: str
+
+
 class Answer(BaseModel):
     answer: str
     found: bool = Field(description="false nếu nguồn không đủ để trả lời")
@@ -56,6 +76,7 @@ class Generated:
     input_tokens: int
     output_tokens: int
     seconds: float
+    quotes: list[dict] | None = None  # chỉ có ở prompt v2: {source, text, valid}
 
     def cost(self, model: str) -> float:
         i, o = PRICES[model]
@@ -94,9 +115,47 @@ def fit_article(a: D.Article, query: str, max_words: int) -> str:
     return "\n".join(out)
 
 
-def build_prompt(query: str, articles: list[D.Article], max_words: int = 1200) -> str:
+def fit_diem(a: D.Article, query: str, max_words: int) -> str:
+    """Như fit_article nhưng chọn đến từng điểm: mỗi điểm được giữ luôn đi kèm dòng dẫn của khoản
+    (nơi ghi mức phạt), để model không ghép nhầm mức phạt của khoản khác."""
+    if len(a.text.split()) <= max_words:
+        return a.text
+    intro, khoans = parse(a.text)
+    units = [(i, j) for i, k in enumerate(khoans) for j in (range(len(k.diem)) if k.diem else [-1])]
+    if not units:
+        return fit_article(a, query, max_words)
+    own = [set(tok_syllable(khoans[i].diem[j] if j >= 0 else khoans[i].lead)) for i, j in units]
+    df = Counter(t for s in own for t in s)
+    q = set(tok_syllable(query))
+    score = [sum(math.log(1 + len(units) / df[t]) for t in q & s) for s in own]
+    left, keep = max_words - len(intro.split()), set()
+    for u in sorted(range(len(units)), key=lambda u: -score[u]):
+        i, j = units[u]
+        n = len(khoans[i].diem[j].split()) if j >= 0 else 0
+        if not any(x == i for x, _ in keep):
+            n += len(khoans[i].lead.split())
+        if not keep or n <= left:
+            keep.add((i, j))
+            left -= n
+    out = [intro] if intro else []
+    for i, k in enumerate(khoans):
+        js = [j for x, j in sorted(keep) if x == i]
+        if not js:
+            if not out or out[-1] != SKIP_MARK:
+                out.append(SKIP_MARK)
+            continue
+        out.append(k.lead)
+        for j in range(len(k.diem)):
+            if j in js:
+                out.append(k.diem[j])
+            elif out[-1] != "[…]":
+                out.append("[…]")
+    return "\n".join(out)
+
+
+def build_prompt(query: str, articles: list[D.Article], max_words: int = 1200, fit=fit_article) -> str:
     blocks = [
-        f'<nguon so="{i}" van_ban="{doc_label(a.doc_id)}">\n{a.title}\n{fit_article(a, query, max_words)}\n</nguon>'
+        f'<nguon so="{i}" van_ban="{doc_label(a.doc_id)}">\n{a.title}\n{fit(a, query, max_words)}\n</nguon>'
         for i, a in enumerate(articles, 1)
     ]
     return "\n\n".join(blocks) + f"\n\n<cau_hoi>{query}</cau_hoi>"
@@ -148,6 +207,36 @@ class CachedClient:
                 f.write(json.dumps(row, ensure_ascii=False) + "\n")
             self.cache[k] = row
         return row
+
+
+def _norm(s: str) -> str:
+    return " ".join(re.findall(r"\w+", s.casefold()))
+
+
+def generate_v2(client: CachedClient, query: str, articles: list[D.Article], max_words: int = 1200) -> Generated:
+    """Model chép bằng chứng trước, trả lời sau. Code kiểm từng đoạn chép có thật trong nguồn không,
+    và thay số nguồn [1] bằng tên điều luật nên phần căn cứ không thể ghi nhầm số điều."""
+    row = client.ask(SYSTEM_V2, build_prompt(query, articles, max_words, fit_diem), AnswerV2)
+    o = row["output"] or {"quotes": [], "found": False, "answer": ""}
+    shown = [_norm(f"{a.title} {fit_diem(a, query, max_words)}") for a in articles]
+    ok = lambda n: 1 <= n <= len(articles)  # noqa: E731
+
+    def valid(q: dict) -> bool:  # model hay nối dòng mức phạt với điểm bằng dấu "...": kiểm từng mảnh
+        parts = [p for p in map(_norm, re.split(r"\.\.\.|…", q["text"])) if p]
+        return ok(q["source"]) and bool(parts) and all(p in shown[q["source"] - 1] for p in parts)
+
+    quotes = [q | {"valid": valid(q)} for q in o["quotes"]]
+    inline = [int(n) for g in re.findall(r"\[(\d+(?:\s*,\s*\d+)*)\]", o["answer"]) for n in g.split(",")]
+    nums = list(dict.fromkeys(inline + [q["source"] for q in quotes])) if o["found"] else []
+
+    def label(m: re.Match) -> str:
+        ns = [int(n) for n in m[1].split(",")]
+        return "[" + "; ".join(f"{doc_label(articles[n - 1].doc_id)} – {articles[n - 1].title.split('.')[0]}"
+                               if ok(n) else f"nguồn {n} không tồn tại" for n in ns) + "]"
+
+    answer = re.sub(r"\[(\d+(?:\s*,\s*\d+)*)\]", label, o["answer"])
+    return Generated(row["status"], answer, o["found"], [articles[n - 1].id for n in nums if ok(n)],
+                     sum(not ok(n) for n in nums), row["input_tokens"], row["output_tokens"], row["seconds"], quotes)
 
 
 def generate(client: CachedClient, query: str, articles: list[D.Article], max_words: int = 1200) -> Generated:
