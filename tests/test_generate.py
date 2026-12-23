@@ -93,13 +93,15 @@ def test_danh_gia_mot_cau():
 
 
 def test_v3_bo_doan_khac_doi_tuong_va_tu_choi_khi_khong_con_doan_nao():
-    def out(*matches):
-        return lambda schema: schema(asked="xe máy", answer="Bị phạt [1].", quotes=[
-            {"source": i, "text": "đèn đỏ", "applies_to": "ô tô", "matches": m} for i, m in enumerate(matches, 1)])
+    def out(*matches, text="đèn đỏ", ans="Bị phạt [1]."):
+        return lambda schema: schema(asked="xe máy", answer=ans, quotes=[
+            {"source": i, "text": text, "applies_to": "ô tô", "matches": m} for i, m in enumerate(matches, 1)])
     g = G.generate_v3(G.CachedClient("claude-opus-5-5", FakeAPI(out(True, False))), "q1", [A, B])
     assert g.found and g.cited == [A.id]
-    g = G.generate_v3(G.CachedClient("claude-opus-5-5", FakeAPI(out(False, False))), "q2", [A, B])
-    assert not g.found and g.cited == [] and g.answer == G.REFUSAL
+    # không khớp; khớp nhưng chép sai nguồn; model tự viết là không tìm thấy
+    for i, o in enumerate((out(False, False), out(True, text="bịa"), out(True, ans=G.REFUSAL + " Vì vậy…"))):
+        g = G.generate_v3(G.CachedClient("claude-opus-5-5", FakeAPI(o)), f"q2{i}", [A, B])
+        assert not g.found and g.cited == [] and g.answer == G.REFUSAL
 
 
 def test_cau_loi_tinh_la_sai():

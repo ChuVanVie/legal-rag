@@ -545,3 +545,14 @@ và các điều "Trách nhiệm của…" hoặc "Phạm vi điều chỉnh" gi
 - **Sửa bộ đánh giá:** trước đây câu lỗi bị bỏ khỏi mẫu số, nên v2 trông như đạt 94% trích dẫn đúng. Giờ câu lỗi tính là sai (85%).
 - Thời gian một câu của v1 là 2.833 giây, chưa rõ nguyên nhân, có thể do máy bận hoặc ngủ. Trung vị không bị ảnh hưởng.
 - **Tiếp theo:** prompt v3 giữ bước chép bằng chứng, thêm bước đối chiếu đối tượng cho từng đoạn, để code quyết định từ chối.
+
+### G3 — Prompt v3: đối chiếu đối tượng, code quyết định từ chối
+- **Giả thuyết:** v2 trả lời lạc đề vì không có bước hỏi "đoạn này nói về ai". Bắt model ghi điều đó cho từng đoạn chép
+  sẽ khôi phục khả năng từ chối mà vẫn giữ phần v2 làm tốt.
+- **Thay đổi so với v2:** (1) mỗi đoạn chép kèm `applies_to` và `matches`; (2) tối đa 4 đoạn; (3) code từ chối khi không có đoạn nào
+  vừa khớp vừa có thật trong nguồn, hoặc khi model tự viết là không tìm thấy.
+- **Thử trên 17 câu khó của G2 (đã dùng để sửa, không phải bằng chứng):** 7/7 câu có đáp án đúng nội dung, không câu nào hết token.
+  Nhóm bỏ đáp án: model tự loại hết các đoạn ở 6/10 câu; thêm luật (3) là 8/10. Luật (3) được thêm sau khi đọc chính các câu này.
+  Chậm hơn: 84–237 giây mỗi câu.
+- **Quy tắc chọn, ghi trước khi chạy câu mới** (`--skip 60`, 20 câu thường và 15 câu bỏ đáp án, so với v1): chọn v3 nếu số câu dẫn đúng
+  không thấp hơn v1 quá 1 câu, số câu từ chối không thấp hơn v1, và đọc nội dung thấy ít câu sai hơn. Nếu không, giữ v1.

@@ -247,13 +247,15 @@ def generate_v2(client: CachedClient, query: str, articles: list[D.Article], max
 
 def generate_v3(client: CachedClient, query: str, articles: list[D.Article], max_words: int = 1200) -> Generated:
     """Như v2, thêm bước đối chiếu đối tượng cho từng đoạn chép. Có trả lời hay không do code quyết định:
-    không còn đoạn nào khớp thì từ chối, kể cả khi model vẫn viết câu trả lời."""
+    phải còn ít nhất một đoạn vừa khớp vừa có thật trong nguồn, nếu không thì từ chối, kể cả khi model
+    vẫn viết câu trả lời. Model tự viết "không tìm thấy" cũng tính là từ chối."""
     row = client.ask(SYSTEM_V3, build_prompt(query, articles, max_words, fit_diem), AnswerV3)
     if row["output"] is None:
         return _from_quotes(row, {"quotes": [], "found": False, "answer": ""}, query, articles, max_words)
-    found = any(q["matches"] for q in row["output"]["quotes"])
-    o = {"quotes": row["output"]["quotes"], "found": found, "answer": row["output"]["answer"] if found else REFUSAL}
-    return _from_quotes(row, o, query, articles, max_words)
+    g = _from_quotes(row, row["output"] | {"found": True}, query, articles, max_words)
+    if _norm(g.answer).startswith(_norm(REFUSAL)) or not any(q["matches"] and q["valid"] for q in g.quotes):
+        g.found, g.answer, g.cited, g.invalid_citations = False, REFUSAL, [], 0
+    return g
 
 
 def _from_quotes(row: dict, o: dict, query: str, articles: list[D.Article], max_words: int) -> Generated:
