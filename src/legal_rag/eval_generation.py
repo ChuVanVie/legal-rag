@@ -29,7 +29,7 @@ from pydantic import BaseModel
 
 from legal_rag import data as D
 from legal_rag.experiment import RUNS_DIR, latest_run_dir, load_run
-from legal_rag.generate import MODEL, PRICES, SYSTEM, CachedClient, Generated, build_prompt, generate, generate_v2
+from legal_rag.generate import MODEL, PRICES, SYSTEM, CachedClient, Generated, build_prompt, generate, generate_v2, generate_v3
 from legal_rag.local_llm import LOCAL_MODELS, LocalAPI
 
 JUDGE_MODEL = "claude-haiku-5-5"
@@ -65,8 +65,9 @@ def make_cases(run: dict, qrels: dict, n: int, n_refusal: int, k: int, seed: int
 
 
 def summarize(rows: list[dict], model: str, judge_model: str) -> dict:
-    normal = [r for r in rows if r["kind"] == "normal" and r["status"] == "ok"]
-    ref = [r for r in rows if r["kind"] == "refusal" and r["status"] == "ok"]
+    """Câu lỗi (hết token, JSON hỏng) vẫn nằm trong mẫu số và tính là sai: người dùng không nhận được câu trả lời."""
+    normal = [r for r in rows if r["kind"] == "normal"]
+    ref = [r for r in rows if r["kind"] == "refusal"]
     judged = [r for r in normal if r.get("verdict")]
     has_gold = [r for r in normal if r["gold_in_context"]]
     mean = lambda xs: round(st.mean(xs), 4) if xs else None  # noqa: E731
@@ -79,8 +80,8 @@ def summarize(rows: list[dict], model: str, judge_model: str) -> dict:
         "faithfulness": mean([r["verdict"]["faithfulness"] for r in judged]),
         "relevance": mean([r["verdict"]["relevance"] for r in judged]),
         "quote_valid": mean([float(x["valid"]) for r in normal for x in r.get("quotes") or []]),
-        "refusal_rate": mean([float(not r["found"]) for r in ref]),
-        "false_refusal_when_gold_in_context": mean([float(not r["found"]) for r in has_gold]),
+        "refusal_rate": mean([float(r["status"] == "ok" and not r["found"]) for r in ref]),
+        "false_refusal_when_gold_in_context": mean([float(r["status"] == "ok" and not r["found"]) for r in has_gold]),
         "input_tokens": mean([r["input_tokens"] for r in normal]),
         "output_tokens": mean([r["output_tokens"] for r in normal]),
         "usd_per_question": mean([r["usd"] for r in normal]),
@@ -92,7 +93,7 @@ def summarize(rows: list[dict], model: str, judge_model: str) -> dict:
 def evaluate_case(case: dict, client: CachedClient, judge: CachedClient | None, corpus, queries, qrels, max_words: int, prompt: str = "v1") -> dict:
     q, gold = queries[case["qid"]], set(qrels[case["qid"]])
     arts = [corpus[d] for d in case["ctx"]]
-    g: Generated = {"v1": generate, "v2": generate_v2}[prompt](client, q, arts, max_words)
+    g: Generated = {"v1": generate, "v2": generate_v2, "v3": generate_v3}[prompt](client, q, arts, max_words)
     row = case | g.__dict__ | {"question": q, "gold": sorted(gold), "gold_in_context": bool(gold & set(case["ctx"])),
                                "citation": citation_scores(g.cited, gold), "usd": g.cost(client.model)}
     if judge and case["kind"] == "normal" and g.status == "ok" and g.found:
@@ -139,7 +140,7 @@ def main() -> None:
     p.add_argument("--refusal", type=int, default=50)
     p.add_argument("--skip", type=int, default=0, help="bỏ qua n câu đầu, để lấy câu chưa dùng khi sửa prompt")
     p.add_argument("--k", type=int, default=5)
-    p.add_argument("--prompt", default="v1", choices=["v1", "v2"])
+    p.add_argument("--prompt", default="v1", choices=["v1", "v2", "v3"])
     p.add_argument("--max-words", type=int, default=1200, help="số âm tiết tối đa cho mỗi điều luật")
     p.add_argument("--model", default=MODEL, choices=list(PRICES))
     p.add_argument("--judge", default=JUDGE_MODEL, choices=[*PRICES, "none"])

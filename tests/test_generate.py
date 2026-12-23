@@ -90,3 +90,23 @@ def test_danh_gia_mot_cau():
                            {A.id: A, B.id: B}, {"q": "đèn đỏ?"}, {"q": {A.id: 1}}, 1200)
     s = EG.summarize([row], c.model, j.model)
     assert (s["citation_hit"], s["faithfulness"], s["relevance"]) == (1.0, 2, 1)
+
+
+def test_v3_bo_doan_khac_doi_tuong_va_tu_choi_khi_khong_con_doan_nao():
+    def out(*matches):
+        return lambda schema: schema(asked="xe máy", answer="Bị phạt [1].", quotes=[
+            {"source": i, "text": "đèn đỏ", "applies_to": "ô tô", "matches": m} for i, m in enumerate(matches, 1)])
+    g = G.generate_v3(G.CachedClient("claude-opus-5-5", FakeAPI(out(True, False))), "q1", [A, B])
+    assert g.found and g.cited == [A.id]
+    g = G.generate_v3(G.CachedClient("claude-opus-5-5", FakeAPI(out(False, False))), "q2", [A, B])
+    assert not g.found and g.cited == [] and g.answer == G.REFUSAL
+
+
+def test_cau_loi_tinh_la_sai():
+    api, bad = FakeAPI(answer), FakeAPI(answer, stop="max_tokens")
+    rows = [EG.evaluate_case({"qid": "q", "kind": k, "ctx": [A.id]}, G.CachedClient("gemma-4-e4b-q4", x), None,
+                             {A.id: A}, {"q": q}, {"q": {A.id: 1}}, 1200)
+            for q, x, k in (("a", api, "normal"), ("b", bad, "normal"), ("c", bad, "refusal"))]
+    s = EG.summarize(rows, "gemma-4-e4b-q4", "none")
+    assert (s["n_normal"], s["n_failed"], s["citation_hit"], s["refusal_rate"]) == (2, 2, 0.5, 0.0)
+    assert s["false_refusal_when_gold_in_context"] == 0.0

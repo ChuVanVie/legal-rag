@@ -57,6 +57,8 @@ Test có 788 câu.
 | ID | Ngày | Retrieval | Model sinh | k ngữ cảnh | Trích dẫn đúng | Bám nguồn (TB 0–2) | Đúng câu hỏi (TB 0–2) | Biết từ chối | Token vào/câu | Token ra/câu | Chi phí/câu | p50 s |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | G1 | 2026-12-23 | E37 | Gemma 4 E4B 4-bit, trên máy, không suy nghĩ, prompt v1 | 5 | 24/25 khi nguồn có đáp án; 24/30 tính chung | chưa chấm | chưa chấm | 7/15 | 4.023 | 189 | 0 đồng | 130 |
+| G2-v1 | 2026-12-23 | E37 | như G1, câu mới (`--skip 30`) | 5 | 17/19 khi nguồn có đáp án; 17/20 tính chung | chưa chấm | chưa chấm | **7/10** | 4.046 | 220 | 0 đồng | 133 |
+| G2-v2 | 2026-12-23 | E37 | prompt v2, 400 âm tiết mỗi điều, cùng các câu với G2-v1 | 5 | 17/19; 17/20 (2 câu hết token) | chưa chấm | chưa chấm | **1/10** | 2.610 | 550 | 0 đồng | 128 |
 
 ---
 
@@ -524,4 +526,22 @@ và các điều "Trách nhiệm của…" hoặc "Phạm vi điều chỉnh" gi
   | Dữ liệu thủy sản (bỏ đáp án) | lạc đề | lạc đề | lạc đề |
 
 - **Thời gian:** 7 câu này mất 100–244 giây với (3), so với 181–373 giây khi chưa có (3).
-- **Chưa kết luận được v2 tốt hơn:** prompt được sửa theo chính các câu này. Cần so trên câu mới (`--skip 30`).
+- **So trên 20 câu thường và 10 câu bỏ đáp án, đều là câu mới:** v2 **không** tốt hơn v1.
+
+  | | v1 | v2 |
+  |---|---|---|
+  | Dẫn đúng điều luật | 17/20 | 17/20 |
+  | Không ra câu trả lời (hết 1.500 token) | 0 | 2 |
+  | Từ chối ở nhóm bỏ đáp án | 7/10 | 1/10 |
+  | Trả lời sai đối tượng hoặc lạc đề ở nhóm này (Claude đọc) | 3 | 7 |
+  | Trung vị thời gian mỗi câu | 133 giây | 128 giây |
+
+- **v2 mất khả năng từ chối.** Cả 6 câu lệch nhau ở nhóm bỏ đáp án đều nghiêng về v1 (kiểm định dấu, p = .03; mẫu nhỏ).
+  Các đoạn v2 chép ở nhóm này đều có thật trong nguồn nhưng nói về đối tượng khác: đèn báo hãm của ô tô cho xe máy, tố cáo cho khiếu nại,
+  người lái xe cho nhân viên phục vụ. Kiểm tra "có thật trong nguồn" không bắt được lỗi này. Phỏng đoán: đã chép được gì đó thì model
+  nghiêng về found = true. Chưa tách riêng được với ảnh hưởng của ngữ cảnh 400 âm tiết, vì hai thứ đổi cùng lúc.
+- **v2 tốt hơn ở câu có đáp án:** đúng ở giấy đăng ký hết hạn (v1 lấy mức của lỗi không mang giấy), nhân viên xe buýt (v1 từ chối nhầm)
+  và phụ cấp thu hút (v1 trả lời rỗng). Đổi lại thiếu một giấy tờ ở câu khoanh nợ thuế và hỏng 2 câu do chép quá dài.
+- **Sửa bộ đánh giá:** trước đây câu lỗi bị bỏ khỏi mẫu số, nên v2 trông như đạt 94% trích dẫn đúng. Giờ câu lỗi tính là sai (85%).
+- Thời gian một câu của v1 là 2.833 giây, chưa rõ nguyên nhân, có thể do máy bận hoặc ngủ. Trung vị không bị ảnh hưởng.
+- **Tiếp theo:** prompt v3 giữ bước chép bằng chứng, thêm bước đối chiếu đối tượng cho từng đoạn, để code quyết định từ chối.

@@ -60,6 +60,30 @@ class AnswerV2(BaseModel):
     answer: str
 
 
+SYSTEM_V3 = """Bạn trả lời câu hỏi pháp luật Việt Nam, chỉ dựa trên các điều luật trong thẻ <nguon>. Không dùng kiến thức bên ngoài.
+
+Làm theo thứ tự:
+1. asked: ghi ngắn gọn câu hỏi hỏi về ai hoặc cái gì (ví dụ xe máy hay ô tô, người lái hay nhân viên phục vụ, khiếu nại hay tố cáo) và cần biết điều gì.
+2. quotes: chép nguyên văn những câu trong nguồn liên quan nhất, từng chữ như trong nguồn, nhiều nhất 4 đoạn, mỗi đoạn chỉ gồm phần cần thiết. Với mức phạt, chép cả câu nêu số tiền ở đầu khoản lẫn điểm nêu hành vi trong chính khoản đó. Với mỗi đoạn:
+   - applies_to: đoạn này áp dụng cho ai hoặc cái gì, xem cả tên điều luật.
+   - matches: true chỉ khi applies_to đúng với asked và đoạn này trả lời điều được hỏi. Cùng chủ đề nhưng khác đối tượng, khác hành vi hoặc khác thủ tục thì là false.
+3. answer: viết câu trả lời đầy đủ, chỉ dùng các đoạn có matches = true. Trả lời thẳng câu hỏi trước, rồi nêu điều kiện, ngoại lệ. Hành vi bị xử phạt nghĩa là không được làm. Sau mỗi ý ghi số nguồn trong ngoặc vuông, ví dụ [1]. Nếu không có đoạn nào matches = true, nói là không tìm thấy quy định phù hợp trong các điều luật được cung cấp."""
+REFUSAL = "Không tìm thấy quy định phù hợp trong các điều luật được cung cấp."
+
+
+class QuoteV3(BaseModel):
+    source: int = Field(description="số thứ tự nguồn")
+    text: str = Field(description="đoạn chép nguyên văn")
+    applies_to: str = Field(description="đoạn này áp dụng cho ai hoặc cái gì")
+    matches: bool = Field(description="đúng đối tượng và trả lời được điều được hỏi")
+
+
+class AnswerV3(BaseModel):
+    asked: str
+    quotes: list[QuoteV3] = Field(max_length=4)
+    answer: str
+
+
 class Answer(BaseModel):
     answer: str
     found: bool = Field(description="false nếu nguồn không đủ để trả lời")
@@ -76,7 +100,7 @@ class Generated:
     input_tokens: int
     output_tokens: int
     seconds: float
-    quotes: list[dict] | None = None  # chỉ có ở prompt v2: {source, text, valid}
+    quotes: list[dict] | None = None  # chỉ có ở prompt v2, v3: {source, text, valid}
 
     def cost(self, model: str) -> float:
         i, o = PRICES[model]
@@ -218,6 +242,21 @@ def generate_v2(client: CachedClient, query: str, articles: list[D.Article], max
     và thay số nguồn [1] bằng tên điều luật nên phần căn cứ không thể ghi nhầm số điều."""
     row = client.ask(SYSTEM_V2, build_prompt(query, articles, max_words, fit_diem), AnswerV2)
     o = row["output"] or {"quotes": [], "found": False, "answer": ""}
+    return _from_quotes(row, o, query, articles, max_words)
+
+
+def generate_v3(client: CachedClient, query: str, articles: list[D.Article], max_words: int = 1200) -> Generated:
+    """Như v2, thêm bước đối chiếu đối tượng cho từng đoạn chép. Có trả lời hay không do code quyết định:
+    không còn đoạn nào khớp thì từ chối, kể cả khi model vẫn viết câu trả lời."""
+    row = client.ask(SYSTEM_V3, build_prompt(query, articles, max_words, fit_diem), AnswerV3)
+    if row["output"] is None:
+        return _from_quotes(row, {"quotes": [], "found": False, "answer": ""}, query, articles, max_words)
+    found = any(q["matches"] for q in row["output"]["quotes"])
+    o = {"quotes": row["output"]["quotes"], "found": found, "answer": row["output"]["answer"] if found else REFUSAL}
+    return _from_quotes(row, o, query, articles, max_words)
+
+
+def _from_quotes(row: dict, o: dict, query: str, articles: list[D.Article], max_words: int) -> Generated:
     shown = [_norm(f"{a.title} {fit_diem(a, query, max_words)}") for a in articles]
     ok = lambda n: 1 <= n <= len(articles)  # noqa: E731
 
@@ -227,7 +266,7 @@ def generate_v2(client: CachedClient, query: str, articles: list[D.Article], max
 
     quotes = [q | {"valid": valid(q)} for q in o["quotes"]]
     inline = [int(n) for g in re.findall(r"\[(\d+(?:\s*,\s*\d+)*)\]", o["answer"]) for n in g.split(",")]
-    nums = list(dict.fromkeys(inline + [q["source"] for q in quotes])) if o["found"] else []
+    nums = list(dict.fromkeys(inline + [q["source"] for q in quotes if q.get("matches", True)])) if o["found"] else []
 
     def label(m: re.Match) -> str:
         ns = [int(n) for n in m[1].split(",")]
