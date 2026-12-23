@@ -19,11 +19,13 @@ def test_xuat_roi_so(tmp_path, monkeypatch, sep, judged):
     monkeypatch.setattr(J.D, "load_corpus", lambda: {"x+1": Article("x+1", "x", "1", "Điều 1", "a")})
     rows = [{"qid": f"q{i}", "question": "hỏi, gì?", "answer": "đáp", "ctx": ["x+1"],
              "kind": "normal", "status": "ok", "found": True,
+             "quotes": [{"source": 1, "text": "a", "valid": True, "matches": m} for m in (True, False)],
              "verdict": {"reason": "BÍ MẬT", "faithfulness": 2, "relevance": 1} if judged else None} for i in range(3)]
     (tmp_path / "run.json").write_text(json.dumps(rows + [{"qid": "z", "kind": "normal", "status": "ok", "found": False}]), encoding="utf-8")
     (tmp_path / "metrics.json").write_text('{"max_words": 100}', encoding="utf-8")
     J.export(tmp_path, 30)
     assert "BÍ MẬT" not in (tmp_path / "cham_tay.md").read_text(encoding="utf-8")
+    assert (tmp_path / "cham_tay.md").read_text(encoding="utf-8").count("> **[1]** a") == 3  # bỏ đoạn không khớp
     with pytest.raises(SystemExit):
         J.export(tmp_path, 30)  # không ghi đè phiếu
     f = tmp_path / "cham_tay.csv"

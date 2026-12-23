@@ -19,7 +19,7 @@ import random
 from pathlib import Path
 
 from legal_rag import data as D
-from legal_rag.generate import build_prompt
+from legal_rag.generate import PROMPTS, build_prompt
 
 CRITERIA = ("faithfulness", "relevance")
 
@@ -43,14 +43,18 @@ def export(run_dir: Path, n: int) -> None:
     csv_path = run_dir / "cham_tay.csv"
     if csv_path.exists():
         raise SystemExit(f"{csv_path} đã có, không ghi đè phiếu đang chấm. Đổi tên file cũ nếu muốn tạo phiếu mới.")
-    max_words = json.loads((run_dir / "metrics.json").read_text(encoding="utf-8"))["max_words"]
+    m = json.loads((run_dir / "metrics.json").read_text(encoding="utf-8"))
+    max_words, fit = m["max_words"], PROMPTS[m.get("prompt", "v1")][1]  # người chấm thấy đúng những gì model đã thấy
     rows = answered_rows(run_dir)
     rows = random.Random(D.SEED).sample(rows, min(n, len(rows)))
     corpus = D.load_corpus()
     md = ["# Phiếu chấm tay\n\nRubric: docs/03-danh-gia.md mục B1. Chỉ so câu trả lời với nguồn bên dưới.\n"]
     for i, r in enumerate(rows, 1):
-        src = build_prompt(r["question"], [corpus[d] for d in r["ctx"]], max_words)
-        md.append(f"\n---\n\n## Câu {i} (`{r['qid']}`)\n\n**Hỏi:** {r['question']}\n\n**Trả lời:** {r['answer']}\n\n~~~\n{src}\n~~~\n")
+        src = build_prompt(r["question"], [corpus[d] for d in r["ctx"]], max_words, fit)
+        quotes = "".join(f"\n> **[{q['source']}]** {'' if q['valid'] else '(không khớp nguyên văn) '}{' / '.join(q['text'].splitlines())}\n"
+                         for q in r.get("quotes") or [] if q.get("matches", True))
+        quotes = f"**Model dựa vào:**\n{quotes}\n" if quotes else ""
+        md.append(f"\n---\n\n## Câu {i} (`{r['qid']}`)\n\n**Hỏi:** {r['question']}\n\n**Trả lời:** {r['answer']}\n\n{quotes}<details><summary>Toàn bộ nguồn</summary>\n\n~~~\n{src}\n~~~\n\n</details>\n")
     (run_dir / "cham_tay.md").write_text("".join(md), encoding="utf-8")
     with csv_path.open("w", newline="", encoding="utf-8-sig") as f:  # -sig để Excel đọc đúng tiếng Việt
         w = csv.writer(f)

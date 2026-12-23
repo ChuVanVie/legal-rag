@@ -29,7 +29,7 @@ from pydantic import BaseModel
 
 from legal_rag import data as D
 from legal_rag.experiment import RUNS_DIR, latest_run_dir, load_run
-from legal_rag.generate import MODEL, PRICES, SYSTEM, CachedClient, Generated, build_prompt, generate, generate_v2, generate_v3
+from legal_rag.generate import MODEL, PRICES, PROMPTS, SYSTEM, CachedClient, Generated, build_prompt
 from legal_rag.local_llm import LOCAL_MODELS, LocalAPI
 
 JUDGE_MODEL = "claude-haiku-5-5"
@@ -93,11 +93,12 @@ def summarize(rows: list[dict], model: str, judge_model: str) -> dict:
 def evaluate_case(case: dict, client: CachedClient, judge: CachedClient | None, corpus, queries, qrels, max_words: int, prompt: str = "v1") -> dict:
     q, gold = queries[case["qid"]], set(qrels[case["qid"]])
     arts = [corpus[d] for d in case["ctx"]]
-    g: Generated = {"v1": generate, "v2": generate_v2, "v3": generate_v3}[prompt](client, q, arts, max_words)
+    gen, fit, _ = PROMPTS[prompt]
+    g: Generated = gen(client, q, arts, max_words)
     row = case | g.__dict__ | {"question": q, "gold": sorted(gold), "gold_in_context": bool(gold & set(case["ctx"])),
                                "citation": citation_scores(g.cited, gold), "usd": g.cost(client.model)}
     if judge and case["kind"] == "normal" and g.status == "ok" and g.found:
-        text = f"{build_prompt(q, arts, max_words)}\n\n<cau_tra_loi>{g.answer}</cau_tra_loi>"
+        text = f"{build_prompt(q, arts, max_words, fit)}\n\n<cau_tra_loi>{g.answer}</cau_tra_loi>"
         row["verdict"] = judge.ask(JUDGE_SYSTEM, text, Verdict)["output"]
     return row
 
@@ -140,18 +141,19 @@ def main() -> None:
     p.add_argument("--refusal", type=int, default=50)
     p.add_argument("--skip", type=int, default=0, help="bỏ qua n câu đầu, để lấy câu chưa dùng khi sửa prompt")
     p.add_argument("--k", type=int, default=5)
-    p.add_argument("--prompt", default="v1", choices=["v1", "v2", "v3"])
-    p.add_argument("--max-words", type=int, default=1200, help="số âm tiết tối đa cho mỗi điều luật")
+    p.add_argument("--prompt", default="v3", choices=list(PROMPTS))
+    p.add_argument("--max-words", type=int, help="số âm tiết tối đa cho mỗi điều luật (mặc định theo prompt)")
     p.add_argument("--model", default=MODEL, choices=list(PRICES))
     p.add_argument("--judge", default=JUDGE_MODEL, choices=[*PRICES, "none"])
     p.add_argument("--yes-spend", action="store_true", help="xác nhận gọi API thật (tốn tiền)")
     p.add_argument("--no-think", action="store_true", help="model trên máy: trả lời ngay, không suy nghĩ trước")
     p.add_argument("--cached-only", action="store_true", help="chỉ tính trên các câu đã có trong cache, không gọi model")
     a = p.parse_args()
+    a.max_words = a.max_words or PROMPTS[a.prompt][2]
 
     corpus, queries, qrels = D.load_corpus(), D.load_queries("dev"), D.load_qrels("dev")
     cases = make_cases(load_run(latest_run_dir(a.run_id, "dev")), qrels, a.n, a.refusal, a.k, skip=a.skip)
-    prompts = [build_prompt(queries[c["qid"]], [corpus[d] for d in c["ctx"]], a.max_words) for c in cases]
+    prompts = [build_prompt(queries[c["qid"]], [corpus[d] for d in c["ctx"]], a.max_words, PROMPTS[a.prompt][1]) for c in cases]
     words = [len((SYSTEM + x).split()) for x in prompts]
     pi, po = PRICES[a.model]
     ji, jo = PRICES.get(a.judge, (0.0, 0.0))

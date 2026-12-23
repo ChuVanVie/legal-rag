@@ -59,6 +59,8 @@ Test có 788 câu.
 | G1 | 2026-12-23 | E37 | Gemma 4 E4B 4-bit, trên máy, không suy nghĩ, prompt v1 | 5 | 24/25 khi nguồn có đáp án; 24/30 tính chung | chưa chấm | chưa chấm | 7/15 | 4.023 | 189 | 0 đồng | 130 |
 | G2-v1 | 2026-12-23 | E37 | như G1, câu mới (`--skip 30`) | 5 | 17/19 khi nguồn có đáp án; 17/20 tính chung | chưa chấm | chưa chấm | **7/10** | 4.046 | 220 | 0 đồng | 133 |
 | G2-v2 | 2026-12-23 | E37 | prompt v2, 400 âm tiết mỗi điều, cùng các câu với G2-v1 | 5 | 17/19; 17/20 (2 câu hết token) | chưa chấm | chưa chấm | **1/10** | 2.610 | 550 | 0 đồng | 128 |
+| G3-v1 | 2026-12-23 | E37 | như G1, câu mới (`--skip 60`) | 5 | 16/18 khi nguồn có đáp án; 16/20 tính chung | chưa chấm | chưa chấm | 7/15 | 4.443 | 217 | 0 đồng | 129 |
+| **G3-v3** | 2026-12-23 | E37 | **prompt v3 (chọn)**, 400 âm tiết mỗi điều, cùng các câu với G3-v1 | 5 | 16/18; 16/20 | chờ chấm tay | chờ chấm tay | 7/15 | 2.855 | 523 | 0 đồng | 133 |
 
 ---
 
@@ -556,3 +558,21 @@ và các điều "Trách nhiệm của…" hoặc "Phạm vi điều chỉnh" gi
   Chậm hơn: 84–237 giây mỗi câu.
 - **Quy tắc chọn, ghi trước khi chạy câu mới** (`--skip 60`, 20 câu thường và 15 câu bỏ đáp án, so với v1): chọn v3 nếu số câu dẫn đúng
   không thấp hơn v1 quá 1 câu, số câu từ chối không thấp hơn v1, và đọc nội dung thấy ít câu sai hơn. Nếu không, giữ v1.
+- **Kết quả trên 35 câu mới:** số tự động hòa. Dẫn đúng 16/20 và từ chối 7/15 ở cả hai bản, không câu nào hết token.
+  Điều kiện 1 và 2 đạt, nên điều kiện 3 (đọc nội dung) quyết định.
+- **Đọc nội dung, đối chiếu nguồn** (Claude đọc, không giấu tên bản, chưa có người chấm):
+
+  | | v1 | v3 |
+  |---|---|---|
+  | Sai hoặc không trả lời được, nhóm thường | 2: biển quảng cáo (liệt kê mức phạt của biên giới và quảng cáo, thiếu mức đúng 10–15 triệu), bục bệ hè phố (5–7 thay vì 2–3 triệu) | 2: giảm thanh xe máy (từ chối nhầm), ngành nghề đào tạo (nói vòng, đáng lẽ từ chối) |
+  | Sai, rỗng hoặc lạc đề, nhóm bỏ đáp án | 4: đèn soi biển số (lấy mức của ô tô), giấy tình trạng hôn nhân (rỗng), khiếu nại thi hành án, đổ rác | 3: khiếu nại thi hành án, đổ rác, bục bệ hè phố (lấy bục quanh gốc cây, có ghi chú) |
+  | Trong đó, đưa mức phạt của hành vi hoặc đối tượng khác | 4 | 2 |
+  | Đúng nhưng thiếu, hoặc ghi sai số điều | 1: thai sản (ghi số khoản thành số điều) | 3: hôn nhân (sót trường hợp kết hôn chỉ cấp 1 bản), gói thầu 14 tỷ (nêu ngưỡng 10 tỷ, không kết luận), đổ rác (sót biện pháp khắc phục) |
+
+- **Chọn v3 theo quy tắc đã ghi** (5 câu sai so với 6). Chênh lệch này rất nhỏ, **không** chứng minh v3 đúng hơn v1. Lý do thực tế để
+  dùng v3: khi hỏng, nó hay từ chối hơn là đưa số tiền sai; mỗi câu có đoạn luật để người dùng kiểm tra; tên điều luật do code ghi.
+- **Giả thuyết chỉ đúng một phần:** v3 lấy lại khả năng từ chối mà v2 đánh mất, nhưng không từ chối tốt hơn v1. Mức 8/10 trên câu dùng để sửa
+  còn 7/15 trên câu mới. Một số câu trong nhóm này trả lời được từ điều luật khác (nghỉ thai sản, kinh phí huấn luyện PCCC), nên 15/15 không phải đích.
+- **Từ chối nhầm ở câu giảm thanh:** model chép "điểm đ" thành "điểm d" và gắn điểm đó vào cả hai mức phạt. Bước kiểm chép chặn đúng chỗ, giá phải trả là mất câu trả lời.
+- **Sửa:** phiếu chấm và giám khảo giờ hiển thị nguồn đúng như model đã đọc. v3 là mặc định của `eval_generation`.
+- **Tiếp theo:** chấm tay câu trả lời của v3, rồi thử k = 3 và 10.

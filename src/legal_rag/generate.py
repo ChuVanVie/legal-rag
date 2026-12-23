@@ -287,3 +287,7 @@ def generate(client: CachedClient, query: str, articles: list[D.Article], max_wo
     valid = [n for n in nums if 1 <= n <= len(articles)]
     return Generated(row["status"], o["answer"], o["found"], [articles[n - 1].id for n in valid],
                      len(nums) - len(valid), row["input_tokens"], row["output_tokens"], row["seconds"])
+
+
+# prompt -> (hàm sinh, cách rút gọn điều luật, số âm tiết mặc định cho mỗi điều). v3 được chọn, xem docs/05 mục G3.
+PROMPTS = {"v1": (generate, fit_article, 1200), "v2": (generate_v2, fit_diem, 400), "v3": (generate_v3, fit_diem, 400)}
