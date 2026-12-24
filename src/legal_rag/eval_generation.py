@@ -53,7 +53,7 @@ def citation_scores(cited: list[str], gold: set[str]) -> dict[str, float]:
     return {"hit": float(hit > 0), "precision": hit / len(cited) if cited else 0.0, "recall": hit / len(gold)}
 
 
-def make_cases(run: dict, qrels: dict, n: int, n_refusal: int, k: int, seed: int = D.SEED, skip: int = 0) -> list[dict]:
+def make_cases(run: dict, qrels: dict, n: int, n_refusal: int, k: int, seed: int = D.SEED, skip: int = 0, order: str = "rank") -> list[dict]:
     ids = sorted(qrels)
     random.Random(seed).shuffle(ids)
     ids = ids[skip:]
@@ -61,7 +61,8 @@ def make_cases(run: dict, qrels: dict, n: int, n_refusal: int, k: int, seed: int
     # chỉ lấy câu có đáp án trong top k: nếu không, bỏ đáp án đi thì ngữ cảnh y hệt nhóm thường và bị tính hai lần
     found = [q for q in ids if set(run[q][:k]) & set(qrels[q])]
     cases += [{"qid": q, "kind": "refusal", "ctx": [d for d in run[q] if d not in qrels[q]][:k]} for q in found[:n_refusal]]
-    return cases
+    # reverse: cùng các điều luật đó, điều được xếp hạng cao nhất nằm cuối, sát câu hỏi
+    return cases if order == "rank" else [c | {"ctx": c["ctx"][::-1]} for c in cases]
 
 
 def summarize(rows: list[dict], model: str, judge_model: str) -> dict:
@@ -141,6 +142,7 @@ def main() -> None:
     p.add_argument("--refusal", type=int, default=50)
     p.add_argument("--skip", type=int, default=0, help="bỏ qua n câu đầu, để lấy câu chưa dùng khi sửa prompt")
     p.add_argument("--k", type=int, default=5)
+    p.add_argument("--order", default="rank", choices=["rank", "reverse"], help="reverse: điều luật hạng 1 nằm cuối ngữ cảnh")
     p.add_argument("--prompt", default="v3", choices=list(PROMPTS))
     p.add_argument("--max-words", type=int, help="số âm tiết tối đa cho mỗi điều luật (mặc định theo prompt)")
     p.add_argument("--model", default=MODEL, choices=list(PRICES))
@@ -152,7 +154,7 @@ def main() -> None:
     a.max_words = a.max_words or PROMPTS[a.prompt][2]
 
     corpus, queries, qrels = D.load_corpus(), D.load_queries("dev"), D.load_qrels("dev")
-    cases = make_cases(load_run(latest_run_dir(a.run_id, "dev")), qrels, a.n, a.refusal, a.k, skip=a.skip)
+    cases = make_cases(load_run(latest_run_dir(a.run_id, "dev")), qrels, a.n, a.refusal, a.k, skip=a.skip, order=a.order)
     prompts = [build_prompt(queries[c["qid"]], [corpus[d] for d in c["ctx"]], a.max_words, PROMPTS[a.prompt][1]) for c in cases]
     words = [len((SYSTEM + x).split()) for x in prompts]
     pi, po = PRICES[a.model]
@@ -173,8 +175,8 @@ def main() -> None:
     local = next((m for m in (a.model, a.judge) if m in LOCAL_MODELS), None)
     with LocalAPI(local, think=not a.no_think) if local else contextlib.nullcontext() as api:
         rows = run_cases(cases, a, api, corpus, queries, qrels)
-    out = summarize(rows, a.model, a.judge) | {"run_id": a.run_id, "k": a.k, "max_words": a.max_words, "no_think": a.no_think, "prompt": a.prompt, "skip": a.skip}
-    d = RUNS_DIR / f"{dt.date.today():%Y-%m-%d}_GEN_{a.run_id}_k{a.k}_{a.model}{'-nothink' if a.no_think else ''}{'' if a.prompt == 'v1' else '-' + a.prompt}{f'-skip{a.skip}' if a.skip else ''}_dev"
+    out = summarize(rows, a.model, a.judge) | {"run_id": a.run_id, "k": a.k, "max_words": a.max_words, "no_think": a.no_think, "prompt": a.prompt, "order": a.order, "skip": a.skip}
+    d = RUNS_DIR / f"{dt.date.today():%Y-%m-%d}_GEN_{a.run_id}_k{a.k}_{a.model}{'-nothink' if a.no_think else ''}{'' if a.prompt == 'v1' else '-' + a.prompt}{'' if a.order == 'rank' else '-' + a.order}{f'-skip{a.skip}' if a.skip else ''}_dev"
     d.mkdir(parents=True, exist_ok=True)
     (d / "metrics.json").write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
     (d / "run.json").write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")

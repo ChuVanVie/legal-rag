@@ -79,6 +79,8 @@ def test_nhom_tu_choi_khong_chua_dap_an():
     run, qrels = {"q": ["g", "a", "b", "c"]}, {"q": {"g": 1}}
     n, r = EG.make_cases(run, qrels, 1, 1, 2)
     assert n["ctx"] == ["g", "a"] and r["ctx"] == ["a", "b"]
+    n, r = EG.make_cases(run, qrels, 1, 1, 2, order="reverse")
+    assert n["ctx"] == ["a", "g"] and r["ctx"] == ["b", "a"]
     # đáp án nằm ngoài top k thì không tạo ca từ chối trùng với ca thường
     assert [c["kind"] for c in EG.make_cases({"q": ["a", "b", "g"]}, qrels, 1, 1, 2)] == ["normal"]
 

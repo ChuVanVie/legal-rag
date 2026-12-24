@@ -61,6 +61,8 @@ Test có 788 câu.
 | G2-v2 | 2026-12-23 | E37 | prompt v2, 400 âm tiết mỗi điều, cùng các câu với G2-v1 | 5 | 17/19; 17/20 (2 câu hết token) | chưa chấm | chưa chấm | **1/10** | 2.610 | 550 | 0 đồng | 128 |
 | G3-v1 | 2026-12-23 | E37 | như G1, câu mới (`--skip 60`) | 5 | 16/18 khi nguồn có đáp án; 16/20 tính chung | chưa chấm | chưa chấm | 7/15 | 4.443 | 217 | 0 đồng | 129 |
 | **G3-v3** | 2026-12-23 | E37 | **prompt v3 (chọn)**, 400 âm tiết mỗi điều, cùng các câu với G3-v1 | 5 | 16/18; 16/20 | chờ chấm tay | chờ chấm tay | 7/15 | 2.855 | 523 | 0 đồng | 133 |
+| G4-k3 | 2026-12-24 | E37 | như G3-v3, cùng 20 câu thường | 3 | 17/17 khi nguồn có đáp án; 17/20 tính chung | chưa chấm | chưa chấm | chưa đo | 1.866 | 485 | 0 đồng | 101 |
+| G4-k10 | 2026-12-24 | E37 | như G3-v3, cùng 20 câu thường | 10 | 17/20; 17/20 | chưa chấm | chưa chấm | chưa đo | 5.288 | 591 | 0 đồng | 242 |
 
 ---
 
@@ -575,4 +577,34 @@ và các điều "Trách nhiệm của…" hoặc "Phạm vi điều chỉnh" gi
   còn 7/15 trên câu mới. Một số câu trong nhóm này trả lời được từ điều luật khác (nghỉ thai sản, kinh phí huấn luyện PCCC), nên 15/15 không phải đích.
 - **Từ chối nhầm ở câu giảm thanh:** model chép "điểm đ" thành "điểm d" và gắn điểm đó vào cả hai mức phạt. Bước kiểm chép chặn đúng chỗ, giá phải trả là mất câu trả lời.
 - **Sửa:** phiếu chấm và giám khảo giờ hiển thị nguồn đúng như model đã đọc. v3 là mặc định của `eval_generation`.
-- **Tiếp theo:** chấm tay câu trả lời của v3, rồi thử k = 3 và 10.
+- **Tiếp theo:** chấm tay câu trả lời của v3; k = 3 và 10 ở mục G4.
+
+### G4 — Đưa mấy điều luật vào ngữ cảnh: k = 3, 5, 10
+- **Câu hỏi:** ít nguồn hơn có nhanh hơn mà vẫn đúng không; nhiều nguồn hơn có cứu được câu mà đáp án nằm ngoài top 5 không.
+- **Cách làm:** prompt v3, cùng 20 câu thường của G3. Không đo khả năng từ chối ở k = 3 và 10. Không ghi trước quy tắc chọn.
+
+  | | k = 3 | k = 5 | k = 10 |
+  |---|---|---|---|
+  | Có ít nhất một đáp án trong nguồn, cả tập dev (482 câu) | 86,9% | 90,5% | 95,0% |
+  | Có đáp án trong nguồn, 20 câu này | 17 | 18 | 20 |
+  | Dẫn đúng điều luật theo nhãn | 17/20 | 16/20 | 17/20 |
+  | Trả lời đúng nội dung (Claude đọc, không giấu tên bản) | 18/20 | 17/20 | 18/20 |
+  | Token vào / ra mỗi câu | 1.866 / 485 | 2.855 / 523 | 5.288 / 591 |
+  | Giây mỗi câu, p50 / p95 | 101 / 180 | 133 / 327 | 242 / 359 |
+
+- **Các câu khác nhau giữa ba mức:**
+  - Ngành nghề đào tạo (đáp án hạng 7): chỉ k = 10 đúng. k = 3 còn liệt kê tên khóa học như thể là ngành nghề.
+  - Lấn đất từ 2010 (đáp án hạng 10): cả ba đều không trả lời được. k = 10 có đáp án trong nguồn mà vẫn nói không tìm thấy.
+  - Giảm thanh xe máy (đáp án hạng 1): k = 3 đúng, k = 5 và 10 từ chối nhầm.
+  - Kiểm định xe cơ giới: k = 10 trả lời đúng nhưng kéo thêm mức 40–50 triệu của kiểm định an toàn lao động (có ghi chú là loại khác).
+  - Nghỉ thai sản: cả ba trả lời đúng bằng điều luật khác với nhãn, nên bị tính là dẫn sai.
+- **Kết luận:** 20 câu không phân biệt được ba mức. Căn cứ để chọn là độ phủ trên cả tập dev và thời gian. **Giữ k = 5:** so với k = 3, thêm
+  3,5 điểm độ phủ, chậm hơn khoảng 30 giây. k = 10 thêm 4,6 điểm nữa nhưng chậm gần gấp đôi, và model nhỏ chỉ dùng được đáp án ở 1 trong 2 câu có đáp án ngoài top 5.
+- **Thời gian đi đâu** (log llama-server của lần chạy k = 10, i3-10100, chỉ dùng CPU): đọc khoảng 39 token/giây, viết khoảng 5 token/giây.
+  Mỗi câu đọc trung bình 127 giây và viết 119 giây. Muốn nhanh hơn, ngoài giảm ngữ cảnh còn phải giảm phần model viết ra; ở k = 3 và 5 phần viết còn chiếm tỉ lệ lớn hơn.
+  Retrieval chỉ mất 0,05 giây. Thời gian dao động nhiều vì máy vẫn được dùng việc khác.
+
+### G5 — Thứ tự nguồn: hạng 1 đứng đầu hay đứng cuối
+- **Giả thuyết:** model nhỏ có thể dùng tốt hơn điều luật nằm sát câu hỏi, tức là đảo để hạng 1 đứng cuối.
+- **Cách làm:** k = 5, prompt v3, cùng 20 câu, `--order reverse`. Các điều luật giống hệt G3-v3, chỉ khác thứ tự.
+- **Quy tắc, ghi trước khi chạy:** đổi sang thứ tự đảo chỉ khi số câu đúng nội dung tăng từ 2 câu trở lên (17 lên ít nhất 19) và số câu dẫn đúng không giảm. Nếu không, giữ thứ tự hiện tại.
