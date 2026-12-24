@@ -142,7 +142,7 @@ def main() -> None:
     p.add_argument("--refusal", type=int, default=50)
     p.add_argument("--skip", type=int, default=0, help="bỏ qua n câu đầu, để lấy câu chưa dùng khi sửa prompt")
     p.add_argument("--k", type=int, default=5)
-    p.add_argument("--order", default="rank", choices=["rank", "reverse"], help="reverse: điều luật hạng 1 nằm cuối ngữ cảnh")
+    p.add_argument("--order", default="reverse", choices=["rank", "reverse"], help="reverse: điều luật hạng 1 nằm cuối ngữ cảnh (được chọn, docs/05 mục G6)")
     p.add_argument("--prompt", default="v3", choices=list(PROMPTS))
     p.add_argument("--max-words", type=int, help="số âm tiết tối đa cho mỗi điều luật (mặc định theo prompt)")
     p.add_argument("--model", default=MODEL, choices=list(PRICES))

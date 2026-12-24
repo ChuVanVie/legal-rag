@@ -64,6 +64,8 @@ Test có 788 câu.
 | G4-k3 | 2026-12-24 | E37 | như G3-v3, cùng 20 câu thường | 3 | 17/17 khi nguồn có đáp án; 17/20 tính chung | chưa chấm | chưa chấm | chưa đo | 1.866 | 485 | 0 đồng | 101 |
 | G4-k10 | 2026-12-24 | E37 | như G3-v3, cùng 20 câu thường | 10 | 17/20; 17/20 | chưa chấm | chưa chấm | chưa đo | 5.288 | 591 | 0 đồng | 242 |
 | G5-đảo | 2026-12-24 | E37 | như G3-v3, cùng 20 câu thường, hạng 1 đứng cuối | 5 | 18/18 khi nguồn có đáp án; 18/20 tính chung | chưa chấm | chưa chấm | chưa đo | 2.855 | 470 | 0 đồng | 135 |
+| G6-xuôi | 2026-12-24 | E37 | như G3-v3, câu mới (`--skip 90`) | 5 | 16/18 khi nguồn có đáp án; 16/20 tính chung (1 câu hết token) | chưa chấm | chưa chấm | 8/15 | 2.553 | 577 | 0 đồng | 145 |
+| **G6-đảo** | 2026-12-24 | E37 | **cấu hình chọn: v3, k = 5, hạng 1 đứng cuối**, cùng các câu với G6-xuôi | 5 | 18/18; 18/20 | chưa chấm | chưa chấm | 7/15 | 2.553 | 532 | 0 đồng | 140 |
 
 ---
 
@@ -622,3 +624,38 @@ và các điều "Trách nhiệm của…" hoặc "Phạm vi điều chỉnh" gi
   (trả lời đúng bằng điều luật khác thì không tính là hỏng). Thiếu ý được ghi riêng, không tính là hỏng.
 - **Quy tắc, ghi trước khi chạy:** đổi sang thứ tự đảo nếu số ca hỏng trên 35 câu ít hơn, số câu dẫn đúng không giảm, và số câu từ chối ở nhóm bỏ đáp án
   không giảm quá 1. Nếu không, giữ thứ tự hiện tại.
+- **Kết quả** (Claude đọc và lưu điểm trước khi mở khóa tên bản, chưa có người chấm):
+
+  | | xuôi | đảo |
+  |---|---|---|
+  | Ca hỏng trên 35 câu | 6 | 5 |
+  | – nguồn có đáp án (18 câu) | 2: công chứng viên (từ chối nhầm), quân nhân dự bị (hết token) | 0 |
+  | – nguồn không có đáp án (17 câu) | 4 | 5 |
+  | Dẫn đúng | 16/20 | 18/20 |
+  | Từ chối ở nhóm bỏ đáp án | 8/15 | 7/15 |
+
+- **Chọn thứ tự đảo theo quy tắc đã ghi:** ít ca hỏng hơn, dẫn đúng không giảm, từ chối giảm 1. Đây là chênh lệch nhỏ, **không** phải bằng chứng chắc chắn.
+  Hai câu lửng lơ (quân nhân dự bị, mỗi bản một câu, lẫn chế độ của người đang đào tạo sĩ quan) không tính là hỏng; nếu tính thì là 7 so với 6, kết luận không đổi.
+- **Được và mất:** gộp G5 và G6, khi nguồn có đáp án, thứ tự đảo dẫn đúng 36/36, thứ tự xuôi 32/36 (khác nhau ở 4 câu, sign test p = .13).
+  Khi nguồn không có đáp án thì đảo không giúp gì, có thể hơi kém.
+- `eval_generation` mặc định dùng thứ tự đảo; muốn chạy như cũ thì thêm `--order rank`.
+
+### Tổng kết giai đoạn 5 (M3, bản nháp: còn chờ chấm tay)
+**Cấu hình:** E37, k = 5, prompt v3, hạng 1 đứng cuối, Gemma 4 E4B 4-bit chạy bằng CPU. Số liệu trên 55 ca của G5 và G6 (40 câu thường, 15 câu bỏ đáp án).
+G5 đã được dùng để đề xuất thứ tự đảo nên số của nó hơi lạc quan; G6 là câu mới.
+
+- **Hệ thống có bịa không?** Trong 55 ca này không thấy bịa điều luật hay số tiền: tên điều luật do code ghi, không có số nguồn nào không tồn tại. 107/115 đoạn chép khớp
+  từng chữ; các đoạn còn lại chủ yếu bị trượt vì model ghép tên điều với một khoản ở xa.
+- **Lỗi thật là lấy luật có thật nhưng không trả lời đúng điều được hỏi:**
+
+  | | Số ca | Dùng được | Từ chối | Hỏng |
+  |---|---|---|---|---|
+  | Nguồn có đáp án | 36 | 36 | 0 | 0 |
+  | Nguồn không có đáp án theo nhãn | 19 | 5 (đúng nhờ điều luật khác) | 9 | **5** |
+
+  Năm ca hỏng: giấy bảo vệ đặc biệt (hỏi định nghĩa, trả lời hình thức), kiểm định nước thải (hỏi điều kiện phòng, trả lời trách nhiệm cán bộ), chốt gác đường sắt
+  (tự dựng định nghĩa từ điều khác), máy tuốt lúa (hỏi mức phạt, trả lời miễn phí đường bộ), nhân viên xe buýt (lấy mức phạt của người lái).
+- **Hệ quả:** phần dễ hỏng nhất là khi retrieval trượt. Trên dev, 9,5% câu không có đáp án nào trong top 5. Muốn giảm lỗi thì ưu tiên retrieval và bước từ chối, không phải cách viết câu trả lời.
+- **Chi phí và độ trễ:** 0 đồng tiền API; 5–6 GB RAM. Mỗi câu p50 143 giây, p95 239 giây, đọc 2.728 và viết 500 token. Retrieval 0,05 giây. Chậm như vậy thì chưa dùng làm sản phẩm được.
+- **Giới hạn:** nội dung do Claude đọc, một lần, ít câu, chưa có người chấm. Nhóm bỏ đáp án là tình huống nhân tạo. "Dùng được" vẫn gồm vài câu thiếu ý (ví dụ thiếu biện pháp khắc phục hậu quả).
+- **Còn lại:** người chấm 19 câu trong `cham_tay.csv` để kiểm cách đọc của Claude, rồi chốt M3. Kế hoạch ban đầu là 30 câu và LLM-as-judge; không có API key nên chưa có giám khảo LLM.
