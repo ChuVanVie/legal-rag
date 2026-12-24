@@ -40,6 +40,7 @@ class LocalAPI:
         self.messages = self
         self.proc = None
         self.timings: list[dict] = []
+        self.on_text = None  # hàm nhận toàn bộ phần đã viết, gọi sau mỗi token; đặt thì chuyển sang streaming
 
     def _alive(self) -> bool:
         try:
@@ -78,10 +79,31 @@ class LocalAPI:
             "response_format": {"type": "json_schema", "json_schema": {
                 "name": output_format.__name__, "strict": True, "schema": output_format.model_json_schema()}},
         }
+        if self.on_text:
+            body |= {"stream": True, "stream_options": {"include_usage": True}}
         req = urllib.request.Request(f"{self.url}/v1/chat/completions", json.dumps(body).encode(),
                                      {"Content-Type": "application/json", "Authorization": f"Bearer {self.key}"})
         with urllib.request.urlopen(req, timeout=1800) as r:
-            return self.convert(json.load(r), output_format)
+            return self.convert(self.read_stream(r) if self.on_text else json.load(r), output_format)
+
+    def read_stream(self, lines) -> dict:
+        """Gộp các mẩu streaming thành một response như khi không streaming."""
+        text, finish, last = "", None, {}
+        for line in lines:
+            if not line.startswith(b"data: ") or line.strip() == b"data: [DONE]":
+                continue
+            d = json.loads(line[6:])
+            if "error" in d:
+                raise RuntimeError(f"llama-server: {d['error']}")
+            last |= {k: d[k] for k in ("usage", "timings") if d.get(k)}
+            for c in d.get("choices", []):
+                finish = c.get("finish_reason") or finish
+                if delta := c["delta"].get("content"):
+                    text += delta
+                    self.on_text(text)
+        if finish is None or "usage" not in last:
+            raise RuntimeError("llama-server ngắt giữa chừng")
+        return last | {"choices": [{"finish_reason": finish, "message": {"content": text}}]}
 
     def convert(self, r: dict, schema):
         c = r["choices"][0]

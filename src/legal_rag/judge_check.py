@@ -7,7 +7,8 @@
     uv run python -m legal_rag.judge_check compare experiments/runs/<ngày>_GEN_...
 
 Phiếu không chứa điểm của giám khảo, để người chấm không bị ảnh hưởng. Lần chạy không có giám khảo
-(--judge none) vẫn dùng được: khi đó `compare` chỉ báo điểm trung bình của người chấm.
+(--judge none) vẫn dùng được: `compare` so với cham_claude.csv nếu có (điểm Claude đọc và lưu trước khi
+thấy điểm người chấm; đừng mở file này trước khi chấm xong), không thì chỉ báo điểm trung bình của người chấm.
 """
 
 from __future__ import annotations
@@ -65,6 +66,10 @@ def export(run_dir: Path, n: int) -> None:
 
 def compare(run_dir: Path) -> dict:
     judge = {r["qid"]: r.get("verdict") for r in answered_rows(run_dir)}
+    claude = run_dir / "cham_claude.csv"
+    if not any(judge.values()) and claude.exists():
+        with claude.open(encoding="utf-8-sig", newline="") as f:
+            judge |= {r["qid"]: {c: int(r[c]) for c in CRITERIA} for r in csv.DictReader(f)}
     with (run_dir / "cham_tay.csv").open(encoding="utf-8-sig", newline="") as f:
         text = f.read()
     # Excel bản tiếng Việt lưu CSV bằng dấu chấm phẩy

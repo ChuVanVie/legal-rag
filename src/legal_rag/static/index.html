@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hỏi đáp pháp luật</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='4' y='2' width='24' height='28' rx='3' fill='%230f5459'/%3E%3Cpath d='M10 12h12M10 18h8' stroke='%23ffd84d' stroke-width='3'/%3E%3C/svg%3E">
+<style>
+@font-face { font-family: "Be Vietnam Pro"; font-weight: 400; font-display: swap; src: url(/static/fonts/latin-400.woff2); }
+@font-face { font-family: "Be Vietnam Pro"; font-weight: 600; font-display: swap; src: url(/static/fonts/latin-600.woff2); }
+@font-face { font-family: "Be Vietnam Pro"; font-weight: 800; font-display: swap; src: url(/static/fonts/latin-800.woff2); }
+@font-face { font-family: "Be Vietnam Pro"; font-weight: 400; font-display: swap; src: url(/static/fonts/vietnamese-400.woff2); unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB; }
+@font-face { font-family: "Be Vietnam Pro"; font-weight: 600; font-display: swap; src: url(/static/fonts/vietnamese-600.woff2); unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB; }
+@font-face { font-family: "Be Vietnam Pro"; font-weight: 800; font-display: swap; src: url(/static/fonts/vietnamese-800.woff2); unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB; }
+:root { color-scheme: light dark; --bg: light-dark(#fff, #101617); --ink: light-dark(#132022, #e6eeee); --soft: light-dark(#566769, #9fb0b1);
+  --line: light-dark(#d5dfdf, #2c393b); --brand: light-dark(#0f5459, #0c3a3e); --deep: light-dark(#0a4145, #082a2d); --link: light-dark(#0c666c, #7fd0d3);
+  --page: light-dark(#f0f4f4, #182123); --mark: light-dark(#ffe169, #6b5410); --gold: #ffd84d; }
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif; overflow-x: clip; }
+.in { max-width: 1240px; margin: auto; padding-inline: max(4vw, 16px); }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+main :focus-visible { outline-color: var(--link); }
+
+header { background: var(--brand); color: #fff; }
+header .in { padding-block: clamp(28px, 4vw, 52px) 28px; }
+h1 { font-size: clamp(32px, 4.6vw, 52px); font-weight: 800; line-height: 1.1; letter-spacing: -.02em; margin: 0 0 8px; text-wrap: balance; }
+header p { margin: 0; max-width: 62ch; color: #d5eaea; }
+form { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin: 24px 0 14px; padding: 8px; background: #fff; border-radius: 12px; }
+textarea { width: 100%; border: 0; border-radius: 6px; resize: none; padding: 10px 12px; font: inherit; font-size: 18px; line-height: 1.5; background: #fff; color: #132022; field-sizing: content; min-height: 47px; max-height: 180px; }
+textarea::placeholder { color: #5f6f71; }
+textarea:focus-visible { outline: 0; } form:focus-within { outline: 3px solid var(--gold); outline-offset: 2px; }
+#ask { align-self: end; min-height: 47px; padding: 0 28px; border: 0; border-radius: 6px; background: var(--gold); color: #132022; font-weight: 600; }
+#ask:hover { background: #ffe488; } button:disabled { opacity: .55; cursor: default; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips button { min-height: 44px; padding: 8px 14px; text-align: left; font-size: 14px; line-height: 1.4; color: #fff; background: var(--deep); border: 0; border-radius: 8px; }
+.chips button:hover:not(:disabled) { background: #06343a; }
+
+main.in { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(24px, 4vw, 56px); padding-block: 36px 56px; align-items: start; }
+h2 { font-size: 22px; line-height: 1.3; font-weight: 600; margin: 0 0 14px; text-wrap: balance; }
+.asked { color: var(--soft); margin: 0 0 4px; font-size: 15px; }
+#text { white-space: pre-wrap; font-size: 17px; line-height: 1.7; overflow-wrap: anywhere; }
+.cite { display: inline; padding: 0; border: 0; background: none; color: var(--link); font-size: 15px; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
+.cite:hover { background: var(--mark); color: var(--ink); }
+.meta { color: var(--soft); font-size: 14px; margin: 20px 0 0; padding-top: 14px; border-top: 1px solid var(--line); }
+.steps { list-style: none; margin: 0; padding: 0; }
+.steps li { display: grid; grid-template-columns: 26px 1fr; gap: 10px; padding: 8px 0; color: var(--soft); }
+.steps li::before { content: ""; width: 14px; height: 14px; margin: 6px; border: 2px solid var(--line); border-radius: 50%; }
+.steps .done { color: var(--ink); } .steps .done::before { background: var(--link); border-color: var(--link); }
+.steps .now { color: var(--ink); font-weight: 600; } .steps .now::before { border-color: var(--link); border-right-color: transparent; animation: spin 1s linear infinite; }
+.steps small { display: block; font-size: 14px; font-weight: 400; color: var(--soft); }
+@keyframes spin { to { transform: rotate(1turn); } }
+
+.book { background: var(--page); border-radius: 12px; overflow: hidden; }
+.tabs { display: flex; align-items: stretch; overflow-x: auto; background: var(--line); }
+.tabs button { flex: 1 1 0; min-height: 60px; padding: 8px 12px; border: 0; background: none; text-align: left; font-size: 13px; line-height: 1.4; color: var(--soft); overflow-wrap: anywhere; display: flex; flex-direction: column; justify-content: flex-start; }
+.tabs b { font-size: 15px; font-weight: 600; color: var(--ink); }
+.tabs [aria-selected=true] { background: var(--page); }
+.tabs .used b::after { content: ""; display: inline-block; width: 18px; height: 10px; margin-left: 8px; background: var(--mark); border: 1px solid light-dark(#d8b72c, #a88a2c); }
+.leaf { min-height: 320px; max-height: min(68vh, 680px); overflow-y: auto; padding: 24px clamp(18px, 3vw, 40px) 40px; font: 18px/1.65 "Times New Roman", Tinos, serif; overflow-wrap: anywhere; position: relative; }
+.leaf h3 { font-size: 20px; line-height: 1.4; margin: 0 0 14px; } .leaf div { white-space: pre-wrap; }
+.fold { display: block; width: 100%; min-height: 44px; margin: 8px 0; padding: 4px 12px; text-align: left; border: 1px dashed light-dark(#a3b3b4, #526264); border-radius: 6px; background: none; color: var(--soft); font: 14px "Be Vietnam Pro", "Segoe UI", sans-serif; }
+.fold:hover { color: var(--ink); background: var(--bg); }
+mark { background: var(--mark); color: inherit; padding: 2px 0; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+
+footer { background: var(--page); } footer .in { padding-block: 40px; }
+.how { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px clamp(24px, 4vw, 56px); }
+.how strong { display: block; font-size: clamp(30px, 3.4vw, 42px); font-weight: 800; line-height: 1.15; letter-spacing: -.02em; color: var(--link); }
+.how p { margin: 6px 0 0; font-size: 15px; } .warn { margin: 32px 0 0; font-size: 14px; color: var(--soft); }
+[hidden] { display: none !important; }
+@media (max-width: 860px) { main.in { grid-template-columns: minmax(0, 1fr); } .leaf { max-height: 70vh; } .tabs button { flex: 0 0 150px; } .how { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 520px) { form { grid-template-columns: minmax(0, 1fr); } #ask { width: 100%; } .chips { flex-wrap: nowrap; overflow-x: auto; margin-inline: -16px; padding: 4px 16px; } .chips button { flex: 0 0 250px; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<header><div class="in">
+  <h1>Hỏi luật, xem ngay điều khoản</h1>
+  <p>Mỗi câu trả lời đi kèm đoạn luật gốc đã dùng, được tô sáng để bạn tự kiểm tra. Mọi thứ chạy trên máy này, không gửi câu hỏi ra ngoài.</p>
+  <form id="f">
+    <textarea id="q" rows="1" required minlength="3" maxlength="500" aria-label="Câu hỏi" placeholder="Bạn muốn hỏi điều gì?"></textarea>
+    <button id="ask">Hỏi</button>
+  </form>
+  <div class="chips" id="chips" aria-label="Câu hỏi mẫu"></div>
+</div></header>
+
+<main class="in" id="main" hidden>
+  <section aria-live="polite">
+    <p class="asked" id="asked"></p>
+    <h2 id="head"></h2>
+    <ol class="steps" id="steps" hidden></ol>
+    <div id="text"></div>
+    <p class="meta" id="meta" hidden></p>
+  </section>
+  <section class="book" id="book" hidden aria-label="Điều luật tìm được">
+    <div class="tabs" id="tabs" role="tablist"></div>
+    <div class="leaf" id="leaf" role="tabpanel" tabindex="0"></div>
+  </section>
+</main>
+
+<footer><div class="in">
+  <div class="how">
+    <div><strong>60.935</strong><p>điều luật được tìm bằng từ khóa kết hợp với nghĩa của câu, trong khoảng 0,05 giây.</p></div>
+    <div><strong>91,8%</strong><p>đáp án đúng nằm trong 5 điều luật đầu tiên, đo trên 788 câu hỏi kiểm tra (recall@5).</p></div>
+    <div><strong>5 điều</strong><p>được đưa cho Gemma 4 E4B. Model phải chép nguyên văn đoạn luật trước, máy đối chiếu từng đoạn với bản gốc rồi mới cho trả lời.</p></div>
+  </div>
+  <p class="warn">Dự án học về RAG. Dữ liệu từ Zalo AI Challenge 2021, nhiều văn bản đã hết hiệu lực. Không dùng để tư vấn pháp luật.</p>
+</div></footer>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const smooth = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+const short = s => s.title.split('.')[0];
+let sources = [], quotes = [], cited = [], open = null, busy = false;
+
+async function call(url, opt) {
+  const r = await fetch(url, opt), body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof body.detail === 'string' ? body.detail : 'Câu hỏi cần từ 3 đến 500 ký tự.');
+  return body;
+}
+
+// Tìm đoạn chép trong bản gốc theo từ, bỏ qua dấu câu và xuống dòng. Trả về các khoảng [đầu, cuối).
+const words = s => [...s.matchAll(/[\p{L}\p{N}]+/gu)].map(m => ({ w: m[0].toLowerCase(), a: m.index, b: m.index + m[0].length }));
+function spans(text, list) {
+  const T = words(text), out = [];
+  const seek = part => {
+    const P = words(part).map(x => x.w); if (!P.length) return true;
+    for (let i = 0; i + P.length <= T.length; i++) if (P.every((w, j) => T[i + j].w === w)) { out.push([T[i].a, T[i + P.length - 1].b]); return true; }
+    return false;
+  };
+  for (const q of list) for (const part of q.split(/\.\.\.|…/)) if (!seek(part)) part.split('\n').forEach(l => words(l).length > 2 && seek(l));
+  out.sort((x, y) => x[0] - y[0]);
+  return out.reduce((m, s) => { const l = m.at(-1); if (l && s[0] <= l[1] + 1) l[1] = Math.max(l[1], s[1]); else m.push([...s]); return m; }, []);
+}
+
+function show(id, jump = true) {
+  const s = sources.find(x => x.id === id); if (!s) return;
+  open = id;
+  for (const t of $('tabs').children) { const on = t.dataset.id === id; t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1; }
+  // Mỗi dòng một khối. Các dòng không tô sáng đứng liền nhau được gập lại để thấy ngay đoạn đã dùng.
+  const body = el('div'), marks = spans(s.text, quotes.filter(q => q.article_id === id).map(q => q.text));
+  let pos = 0, plain = [];
+  const flush = () => {
+    if (marks.length && plain.length > 2) {
+      const hid = plain, b = el('button', 'fold', `Hiện ${hid.length} dòng không dùng tới`); b.type = 'button';
+      b.onclick = () => b.replaceWith(...hid); body.append(b);
+    } else body.append(...plain);
+    plain = [];
+  };
+  for (const line of s.text.split('\n')) {
+    const p = el('div'), end = pos + line.length; let at = pos, hit = false;
+    for (const [a, b] of marks) if (a < end && b > pos) {
+      const x = Math.max(a, pos), y = Math.min(b, end);
+      p.append(s.text.slice(at, x), el('mark', '', s.text.slice(x, y))); at = y; hit = true;
+    }
+    p.append(s.text.slice(at, end)); pos = end + 1;
+    if (hit) { flush(); body.append(p); } else plain.push(p);
+  }
+  flush();
+  $('leaf').replaceChildren(el('h3', '', s.title), body);
+  if (!jump) return;
+  const m = $('leaf').querySelector('mark');
+  $('leaf').scrollTo({ top: m ? Math.max(0, m.offsetTop - 90) : 0, behavior: smooth() });
+}
+function drawTabs() {
+  $('tabs').replaceChildren(...sources.map(s => {
+    const used = quotes.some(q => q.article_id === s.id) || cited.includes(s.id), t = el('button', used ? 'used' : '');
+    t.type = 'button'; t.role = 'tab'; t.dataset.id = s.id; t.title = s.title;
+    if (used) t.setAttribute('aria-label', `${short(s)}, ${s.document}, được dùng trong câu trả lời`);
+    t.append(el('b', '', short(s)), s.document); t.onclick = () => show(s.id);
+    return t;
+  }));
+}
+$('tabs').onkeydown = e => {
+  const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return;
+  const i = sources.findIndex(s => s.id === open), n = sources[(i + d + sources.length) % sources.length];
+  show(n.id); [...$('tabs').children].find(t => t.dataset.id === n.id).focus();
+};
+
+// Thay "[Nghị định … – Điều 5; …]" bằng nút mở đúng điều luật.
+function drawAnswer(text) {
+  const out = []; let at = 0;
+  for (const m of text.matchAll(/\[([^\[\]]+)\]/g)) {
+    const hits = m[1].split('; ').map(p => sources.find(s => `${s.document} – ${short(s)}` === p));
+    if (!hits.every(Boolean)) continue;
+    out.push(text.slice(at, m.index)); at = m.index + m[0].length;
+    hits.forEach((s, i) => {
+      if (i) out.push(', ');
+      const b = el('button', 'cite', `${short(s)}, ${s.document}`); b.type = 'button';
+      b.onclick = () => { show(s.id); if (innerWidth <= 860) $('book').scrollIntoView({ behavior: smooth() }); };
+      out.push(b);
+    });
+  }
+  $('text').replaceChildren(...out, text.slice(at));
+}
+
+const STEPS = [['reading', 'Đọc các điều luật'], ['quoting', 'Chép đoạn liên quan'], ['answering', 'Viết câu trả lời']];
+function drawSteps(stage, found, secs) {
+  const now = STEPS.findIndex(s => s[0] === stage), li = (cls, t, sub) => { const e = el('li', cls), d = el('div', '', t); if (sub) d.append(el('small', '', sub)); e.append(d); return e; };
+  $('steps').replaceChildren(li('done', `Tìm được ${sources.length} điều luật`, `trong ${String(found).replace('.', ',')} giây`),
+    ...STEPS.map(([, t], i) => li(i < now ? 'done' : i === now ? 'now' : '', t, i === now ? `${secs} giây, thường mất 2–4 phút cho cả câu` : '')));
+}
+
+async function ask(q) {
+  if (busy) return; busy = true;
+  $('ask').disabled = true; for (const c of $('chips').children) c.disabled = true;
+  $('main').hidden = false; $('book').hidden = true; $('meta').hidden = true; $('steps').hidden = true;
+  $('text').replaceChildren(); $('asked').textContent = q; $('head').textContent = 'Đang tìm điều luật'; quotes = []; cited = []; open = null;
+  let timer, live = true;
+  try {
+    const f = await call('/search?' + new URLSearchParams({ q }));
+    sources = f.results; drawTabs(); $('book').hidden = false; show(sources[0].id);
+    const t0 = Date.now(); let stage = 'reading';
+    const poll = async () => {
+      const p = await call('/progress').catch(() => null);
+      if (!live) return;
+      if (p && p.stage !== 'idle') {
+        stage = p.stage;
+        if (JSON.stringify(p.quotes) !== JSON.stringify(quotes)) {
+          const fresh = p.quotes.length > quotes.length; quotes = p.quotes; drawTabs();
+          show(fresh ? quotes.at(-1).article_id : open, fresh);
+        }
+      }
+      $('head').textContent = 'Đang tìm câu trả lời'; $('steps').hidden = false; drawSteps(stage, f.seconds, Math.round((Date.now() - t0) / 1000));
+      timer = setTimeout(poll, 1000);
+    };
+    timer = setTimeout(poll, 400);
+    const r = await call('/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: q }) });
+    live = false;
+    sources = r.sources; quotes = r.quotes; cited = r.cited; drawTabs();
+    $('steps').hidden = true;
+    if (r.status !== 'ok') { $('head').textContent = 'Chưa trả lời được'; $('text').textContent = 'Model không viết xong câu trả lời. Hãy hỏi ngắn hoặc cụ thể hơn.'; }
+    else if (!r.answered) { $('head').textContent = 'Không tìm thấy quy định phù hợp'; $('text').textContent = 'Không có đoạn nào trong 5 điều luật tìm được trả lời đúng điều bạn hỏi, nên hệ thống không trả lời thay vì đoán. Bạn vẫn có thể đọc các điều luật đó bên cạnh.'; }
+    else { $('head').textContent = 'Trả lời'; drawAnswer(r.answer); }
+    show(quotes[0]?.article_id ?? cited[0] ?? sources[0].id);
+    const s = Math.round(r.usage.generate_seconds), n = r.usage.input_tokens.toLocaleString('vi-VN');
+    $('meta').textContent = r.cached ? `Câu này đã được trả lời từ trước nên hiện ngay. Khi chạy thật, model mất ${s} giây để đọc ${n} token và viết ${r.usage.output_tokens} token.`
+      : `Model mất ${s} giây để đọc ${n} token và viết ${r.usage.output_tokens} token.`;
+    $('meta').hidden = false;
+  } catch (e) {
+    $('steps').hidden = true; $('head').textContent = 'Có lỗi xảy ra';
+    $('text').textContent = e instanceof TypeError ? 'Không kết nối được với ứng dụng. Kiểm tra xem nó còn chạy không rồi hỏi lại.' : e.message;
+  } finally {
+    live = false; clearTimeout(timer); busy = false;
+    $('ask').disabled = false; for (const c of $('chips').children) c.disabled = false;
+  }
+}
+
+$('f').onsubmit = e => { e.preventDefault(); const q = $('q').value.trim(); if (q.length > 2) ask(q); };
+$('q').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('f').requestSubmit(); } };
+call('/examples').then(list => {
+  $('chips').append(...list.map(x => { const b = el('button', '', x.question); b.type = 'button'; b.onclick = () => { $('q').value = x.question; ask(x.question); }; return b; }));
+  const first = list.find(x => x.ready); if (first && !busy) ask(first.question); // mở trang là thấy ngay một câu đã trả lời
+}).catch(() => {});
+}
+</script>
+</body>
+</html>

@@ -11,6 +11,8 @@ rerank, chunking, sinh câu trả lời có trích dẫn, đánh giá và triể
 > ⚠️ Dữ liệu chốt năm 2021, nhiều văn bản đã hết hiệu lực. Dự án dùng để **học kỹ
 > thuật**, không dùng để tư vấn pháp luật thật.
 
+![Trang hỏi đáp: câu trả lời bên trái, điều luật gốc với đoạn đã dùng được tô sáng bên phải](docs/images/app.png)
+
 ## Tài liệu
 
 | File | Nội dung |
@@ -33,9 +35,9 @@ Thứ tự đọc gợi ý: 01 → 02 → 03 → 04, còn 05 và 06 dùng để 
 - [x] Giai đoạn 2 — Dense retrieval (dev R@5: e5-small .839 so với BM25 .814; hybrid thử trước .860)
 - [x] Giai đoạn 3 — Hybrid + Rerank (test R@5: hybrid .891, thêm rerank .911, so với BM25 .789)
 - [x] Giai đoạn 4 — Chunking (test R@5: hybrid theo khoản .918 ở 41 ms, không cần rerank)
-- [ ] Giai đoạn 5 — Sinh câu trả lời
+- [ ] Giai đoạn 5 — Sinh câu trả lời (gần xong: đã chốt cấu hình, còn chờ người chấm tay)
 - [ ] Giai đoạn 6 — Kỹ thuật nâng cao
-- [ ] Giai đoạn 7 — Triển khai
+- [ ] Giai đoạn 7 — Triển khai (đã có API và trang hỏi đáp chạy trên máy; chưa có Docker, Qdrant, tracing)
 
 ## Chạy
 
@@ -48,7 +50,14 @@ uv run python -m legal_rag.data   # tạo data/processed/splits/ (đã cố đ�
 uv run jupyter lab notebooks/     # notebook 00 tạo data/processed/*.parquet
 uv run pytest                     # kiểm tra các hàm metric
 uv run python -m legal_rag.experiment experiments/configs/E04.yaml   # chạy 1 thí nghiệm trên dev
+uv run python -m legal_rag.retrievers.dense intfloat/multilingual-e5-small --chunks experiments/configs/E37.yaml   # embed theo khoản, chạy một lần, lâu
+uv run python -m legal_rag.app    # API và trang hỏi đáp ở http://127.0.0.1:8000
 ```
+
+Trang hỏi đáp cần embedding ở lệnh ngay trên. Nút "Trả lời" cần thêm llama.cpp và Gemma 4 E4B (4,9 GB), đặt theo hướng dẫn
+ở đầu [local_llm.py](src/legal_rag/local_llm.py), và 5–6 GB RAM trống. Không cần API key. Nếu chưa có model, nút "Chỉ tìm điều luật" vẫn chạy.
+Câu đã hỏi một lần được lưu trong `data/processed/generation/` nên lần sau hiện ngay; máy mới chưa có file này thì câu mẫu cũng phải chờ model.
+App chỉ nghe ở 127.0.0.1 và chưa có đăng nhập, đừng mở ra mạng.
 
 ## Cấu trúc thư mục (dự kiến)
 
@@ -66,9 +75,10 @@ legal-rag/
 │   ├── rerank.py
 │   ├── chunking.py
 │   ├── generate.py       # LLM sinh câu trả lời
+│   ├── app.py            # API + trang hỏi đáp (giai đoạn 7)
+│   ├── static/           # trang HTML
 │   └── evaluate.py       # metric
 ├── experiments/          # cấu hình + kết quả từng lần chạy
-├── app/                  # API + UI (giai đoạn 7)
 └── pyproject.toml
 ```
 

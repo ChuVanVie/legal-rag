@@ -114,6 +114,9 @@ trình duyệt vào Claude Console), hoặc đặt biến môi trường `ANTHRO
 | Tracing | Langfuse (tự host) | OpenTelemetry + Jaeger |
 | Kiểm thử API | Postman CLI (có sẵn trên máy) | pytest + httpx |
 
+**Đã làm (2026-12-24):** FastAPI ở `src/legal_rag/app.py`. UI là một trang HTML do FastAPI phục vụ thay cho Streamlit: chỉ có một ô hỏi và danh sách kết quả,
+không đáng thêm một server và một nhóm thư viện nữa. Trang tô sáng đoạn luật model đã dùng và hiện tiến độ thật (llama-server chạy streaming). Kiểm thử bằng pytest với model giả.
+
 ## 3. Vì sao chưa dùng LangChain hay LlamaIndex?
 
 Các framework này giúp làm nhanh, nhưng che mất các bước bên trong. Trong dự án học,

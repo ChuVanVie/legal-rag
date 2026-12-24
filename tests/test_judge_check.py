@@ -44,3 +44,15 @@ def test_xuat_roi_so(tmp_path, monkeypatch, sep, judged):
         return
     assert out["faithfulness"]["agreement"] == 1 and out["relevance"]["agreement"] == 0.333
     assert len(out["relevance"]["lech"]) == 2
+
+
+def test_compare_so_voi_diem_claude_khi_khong_co_giam_khao(tmp_path):
+    import json
+
+    from legal_rag import judge_check as J
+    rows = [{"qid": q, "kind": "normal", "status": "ok", "found": True} for q in "ab"]
+    (tmp_path / "run.json").write_text(json.dumps(rows), encoding="utf-8")
+    (tmp_path / "cham_tay.csv").write_text("stt,qid,cau_hoi,faithfulness,relevance\n1,a,x,2,2\n2,b,y,2,1\n", encoding="utf-8")
+    (tmp_path / "cham_claude.csv").write_text("stt,qid,faithfulness,relevance\n1,a,2,2\n2,b,2,2\n", encoding="utf-8")
+    r = J.compare(tmp_path)["relevance"]
+    assert r["agreement"] == .5 and r["lech"] == ["câu 2: người 1, máy 2"]
