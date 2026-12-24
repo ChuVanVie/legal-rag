@@ -63,6 +63,7 @@ Test có 788 câu.
 | **G3-v3** | 2026-12-23 | E37 | **prompt v3 (chọn)**, 400 âm tiết mỗi điều, cùng các câu với G3-v1 | 5 | 16/18; 16/20 | chờ chấm tay | chờ chấm tay | 7/15 | 2.855 | 523 | 0 đồng | 133 |
 | G4-k3 | 2026-12-24 | E37 | như G3-v3, cùng 20 câu thường | 3 | 17/17 khi nguồn có đáp án; 17/20 tính chung | chưa chấm | chưa chấm | chưa đo | 1.866 | 485 | 0 đồng | 101 |
 | G4-k10 | 2026-12-24 | E37 | như G3-v3, cùng 20 câu thường | 10 | 17/20; 17/20 | chưa chấm | chưa chấm | chưa đo | 5.288 | 591 | 0 đồng | 242 |
+| G5-đảo | 2026-12-24 | E37 | như G3-v3, cùng 20 câu thường, hạng 1 đứng cuối | 5 | 18/18 khi nguồn có đáp án; 18/20 tính chung | chưa chấm | chưa chấm | chưa đo | 2.855 | 470 | 0 đồng | 135 |
 
 ---
 
@@ -608,3 +609,16 @@ và các điều "Trách nhiệm của…" hoặc "Phạm vi điều chỉnh" gi
 - **Giả thuyết:** model nhỏ có thể dùng tốt hơn điều luật nằm sát câu hỏi, tức là đảo để hạng 1 đứng cuối.
 - **Cách làm:** k = 5, prompt v3, cùng 20 câu, `--order reverse`. Các điều luật giống hệt G3-v3, chỉ khác thứ tự.
 - **Quy tắc, ghi trước khi chạy:** đổi sang thứ tự đảo chỉ khi số câu đúng nội dung tăng từ 2 câu trở lên (17 lên ít nhất 19) và số câu dẫn đúng không giảm. Nếu không, giữ thứ tự hiện tại.
+- **Kết quả:** dẫn đúng 16 lên 18/20, đúng nội dung 17 lên 18/20 (Claude đọc, không giấu tên bản), thời gian p50 không đổi (133 và 135 giây).
+  - Tốt hơn: giảm thanh xe máy hết bị từ chối nhầm; gói thầu 14 tỷ kết luận thẳng là "không"; hôn nhân nêu đủ trường hợp kết hôn chỉ cấp 1 bản;
+    ngành nghề đào tạo (nguồn không có đáp án) từ chối thay vì nói vòng; nghỉ thai sản dẫn cả điều luật theo nhãn.
+  - Không câu nào kém đi về nội dung. Đổ rác vẫn sót biện pháp khắc phục.
+- **Theo quy tắc thì chưa đổi** (cần 19, được 18). Quy tắc đặt dở: chỉ 18/20 câu có đáp án trong nguồn nên 18 gần như là trần.
+  Không sửa quy tắc sau khi thấy kết quả; kiểm lại trên câu mới ở G6.
+
+### G6 — Kiểm lại thứ tự nguồn trên câu mới
+- **Cách làm:** `--skip 90`, 20 câu thường và 15 câu bỏ đáp án, chưa dùng lần nào; k = 5, prompt v3; chạy cả hai thứ tự. Đọc nội dung khi đã trộn và giấu tên hai bản.
+- **Ca hỏng** là: nguồn có đáp án mà trả lời sai hoặc từ chối nhầm; hoặc nguồn không có đáp án theo nhãn mà trả lời sai, rỗng hay lạc đề
+  (trả lời đúng bằng điều luật khác thì không tính là hỏng). Thiếu ý được ghi riêng, không tính là hỏng.
+- **Quy tắc, ghi trước khi chạy:** đổi sang thứ tự đảo nếu số ca hỏng trên 35 câu ít hơn, số câu dẫn đúng không giảm, và số câu từ chối ở nhóm bỏ đáp án
+  không giảm quá 1. Nếu không, giữ thứ tự hiện tại.
