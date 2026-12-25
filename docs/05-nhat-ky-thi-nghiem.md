@@ -735,3 +735,15 @@ G5 đã được dùng để đề xuất thứ tự đảo nên số của nó 
   báo nhầm 2/36 ca dùng được. Câu nghỉ phép ở G7 (2,52) cũng bị cờ; câu ô tô vượt đèn đỏ (4,50) thì không. Các ca bỏ đáp án là tình huống nhân tạo.
 - **Quyết định:** app **cảnh báo** cạnh câu trả lời, không từ chối, vì hai phần ba câu bị cờ vẫn có đáp án.
 - **Giới hạn:** ngưỡng gắn với E37. Điểm này không nhận ra câu ngoài lĩnh vực luật: "cách nấu phở bò" được đúng 3,25; những câu đó vẫn nhờ bước từ chối của model.
+
+### E39 — Fine-tune embedding trên train
+- **Giả thuyết:** e5-small chưa từng học văn bản luật tiếng Việt. Dạy nó bằng các cặp câu hỏi – điều luật của train thì dense tìm trúng hơn, kéo hybrid lên theo.
+- **Chạy trên máy, không cần Colab:** đo thử 64 đoạn mất khoảng 12 giây cho tới và lui (chưa kể lần embed đầu của GradCache), tức cỡ 20 phút mỗi lượt học. Sau đó phải embed lại 213.926 khoản, khoảng 2 giờ 40 phút.
+- **Dữ liệu** (`src/legal_rag/finetune.py`): train chia theo nhóm điều luật thành 1.637 câu để học (1.685 cặp) và 289 câu để kiểm tra. Đoạn đúng là khoản gần câu hỏi nhất trong điều đúng
+  theo e5 gốc, nên có thể lệch khoản. Đoạn sai khó lấy từ top 30 của E37, bỏ đoạn trùng từ với đoạn đúng từ 70% trở lên vì nhiều văn bản chép lại nhau.
+- **Cách học:** 3 lượt, lô 32 câu, mỗi câu 1 đoạn sai khó và mọi đoạn khác trong lô, tốc độ học 2e-5, 256 token, giữ nguyên bảng từ.
+- **Quy tắc, ghi trước khi chạy:**
+  1. Chọn số lượt theo MRR@10 của riêng dense trên 289 câu kiểm tra (kho thu nhỏ 3.578 điều). Lượt tốt nhất phải hơn e5 gốc ở cả R@5 lẫn MRR@10 thì mới embed lại toàn bộ; không thì dừng.
+     Kho thu nhỏ lấy từ top 10 của hai hệ gốc nên có lợi cho model mới; nó chỉ dùng để sàng, không phải kết quả.
+  2. E39 = E37 thay dense bằng model mới, **giữ nguyên trọng số 0,4/0,6**. Chạy dev một lần. Nhận nếu R@5 tăng và p < .05. Tăng mà p ≥ .05 thì ghi lại, app vẫn dùng E37.
+  3. Không đụng tới test. Điểm trên train không còn dùng để dò được nữa, vì model đã học các câu đó.
