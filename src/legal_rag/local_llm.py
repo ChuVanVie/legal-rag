@@ -6,6 +6,7 @@ File ở data/local_llm/ (không đưa lên git):
 
 `LocalAPI` có cùng giao diện `messages.parse` mà CachedClient cần, nên cache và phần đánh giá dùng chung.
 Server chỉ nghe ở 127.0.0.1 và tắt khi thoát khỏi khối `with`.
+Đặt LLM_URL (dùng trong Docker Compose) thì gọi server đã chạy sẵn ở đó, không bật và không tắt gì.
 """
 
 from __future__ import annotations
@@ -31,7 +32,8 @@ STOP = {"stop": "end_turn", "length": "max_tokens"}
 class LocalAPI:
     def __init__(self, model: str, port: int = 8089, ctx: int = 12288, threads: int = 4, max_tokens: int = 1500, think: bool = True):
         self.model, self.max_tokens = model, max_tokens
-        self.url = f"http://127.0.0.1:{port}"
+        self.remote = os.environ.get("LLM_URL")
+        self.url = self.remote or f"http://127.0.0.1:{port}"
         self.cmd = [str(LOCAL_DIR / "llama" / "llama-server.exe"), "-m", str(LOCAL_DIR / LOCAL_MODELS[model]),
                     "--host", "127.0.0.1", "--port", str(port), "-c", str(ctx), "-t", str(threads), "--parallel", "1"]
         if not think:  # Gemma vẫn suy nghĩ khi chỉ tắt bằng --reasoning off hay enable_thinking=false
@@ -49,7 +51,17 @@ class LocalAPI:
         except (urllib.error.URLError, OSError):
             return False
 
+    def _wait(self) -> None:
+        t0 = time.time()
+        while not self._alive():
+            if time.time() - t0 > 180:
+                raise RuntimeError(f"model ở {self.url} chưa sẵn sàng")
+            time.sleep(1)
+
     def __enter__(self) -> LocalAPI:
+        if self.remote:
+            self._wait()
+            return self
         if self._alive():
             raise RuntimeError(f"đã có server khác ở {self.url}; tắt nó trước để chắc chắn đo đúng model")
         self.log = (LOCAL_DIR / "server.log").open("w", encoding="utf-8")
@@ -67,6 +79,8 @@ class LocalAPI:
         return self
 
     def __exit__(self, *_) -> None:
+        if self.remote:
+            return
         self.proc.terminate()
         self.proc.wait(timeout=30)
         self.log.close()

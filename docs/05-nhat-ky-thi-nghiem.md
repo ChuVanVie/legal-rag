@@ -663,3 +663,27 @@ G5 đã được dùng để đề xuất thứ tự đảo nên số của nó 
 - **Chi phí và độ trễ:** 0 đồng tiền API; 5–6 GB RAM. Mỗi câu p50 143 giây, p95 239 giây, đọc 2.728 và viết 500 token. Retrieval 0,05 giây. Chậm như vậy thì chưa dùng làm sản phẩm được.
 - **Giới hạn:** nội dung do Claude đọc, một lần, ít câu, chưa có người chấm. Nhóm bỏ đáp án là tình huống nhân tạo. "Dùng được" vẫn gồm vài câu thiếu ý (ví dụ thiếu biện pháp khắc phục hậu quả).
 - **Còn lại:** người chấm 19 câu trong `cham_tay.csv` để kiểm cách đọc của Claude, rồi chốt M3. Kế hoạch ban đầu là 30 câu và LLM-as-judge; không có API key nên chưa có giám khảo LLM.
+
+## Giai đoạn 7 — Triển khai
+
+### Q1 — Chuyển vector sang Qdrant
+- **Câu hỏi:** đổi chỗ chứa vector có làm đổi kết quả không? Chỉ so phần dense của E37 (213.926 vector, top 100 điều), 482 câu dev, cùng vector câu hỏi.
+
+  | | R@5 | MRR@10 | Trùng top 100 với numpy | Cùng top 5 | p50 | p95 |
+  |---|---|---|---|---|---|---|
+  | numpy (trong RAM) | .890 | .767 | — | — | 16 ms | 21 ms |
+  | Qdrant, vét cạn | .890 | .767 | 100% | 482/482 | 34 ms | 62 ms |
+  | Qdrant, HNSW mặc định | .888 | .766 | 96% | 473/482 | 11 ms | 32 ms |
+
+- **Chọn vét cạn:** giữ nguyên kết quả đã đo, thêm chưa tới 20 ms trong khi model sinh mất vài phút. HNSW chỉ đáng dùng khi kho lớn hơn nhiều.
+- **Được gì:** ở quy mô này Qdrant không nhanh hơn và cũng không tìm đúng hơn numpy. Cái được là app không phải giữ 330 MB vector, và sau này lọc hay thêm văn bản
+  không phải dựng lại cả mảng.
+- Độ trễ đo trên Docker Desktop (WSL2), chưa tính thời gian embed câu hỏi. Nạp 213.926 vector mất 73 giây từ Windows, 37 giây từ container.
+
+### Q2 — Chạy cả hệ thống bằng Docker Compose
+- Trên i3-10100, dữ liệu đã có sẵn: `docker compose up` tới lúc app trả lời mất gần 3 phút. RAM: model 5,4 GB, app 2,4 GB, Qdrant 0,4 GB.
+- Một câu mới mất 146 giây (đọc 95, viết 50; 5,1 token/giây), ngang với chạy ngoài Docker.
+- Đã kiểm trong container trống: tải dữ liệu ra file giống từng byte, chia ra đúng 213.926 khoản; embed thử 61 khoản khớp vector đã lưu.
+  **Chưa** chạy trọn lần đầu vài giờ trên một máy khác.
+- Câu mới đó ("Ô tô vượt đèn đỏ bị phạt bao nhiêu tiền?") chỉ được trả lời cho đường ngang, cầu chung (Điều 47), bỏ sót đèn tín hiệu ở ngã tư (Điều 5, hạng 4 trong nguồn).
+  Cùng nhóm lỗi "luật có thật nhưng lệch điều được hỏi" ở M3.

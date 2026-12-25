@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import threading
 import time
@@ -100,6 +101,10 @@ class Assistant:
     def load(cls) -> Assistant:
         from legal_rag.experiment import build_retriever, load_config
         cfg = load_config(RETRIEVAL)
+        if os.environ.get("QDRANT_URL"):  # vector nằm trong Qdrant, kết quả như nhau (docs/05 mục Q1)
+            for c in cfg.retriever.components:
+                if c.type == "dense":
+                    c.backend = "qdrant"
         corpus = D.load_corpus(drop_aliases=cfg.drop_aliases)
         return cls(corpus, build_retriever(cfg, corpus))
 
@@ -230,9 +235,10 @@ def create_app(assistant: Assistant | None = None) -> FastAPI:
 def main() -> None:
     import uvicorn
     p = argparse.ArgumentParser()
+    p.add_argument("--host", default="127.0.0.1", help="chỉ đổi khi chạy trong container")
     p.add_argument("--port", type=int, default=8000)
     a = p.parse_args()
-    uvicorn.run(create_app(), host="127.0.0.1", port=a.port)
+    uvicorn.run(create_app(), host=a.host, port=a.port)
 
 
 if __name__ == "__main__":

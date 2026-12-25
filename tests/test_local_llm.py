@@ -38,3 +38,12 @@ def test_streaming_gop_lai_nhu_response_thuong():
     assert r["choices"][0] == {"finish_reason": "stop", "message": {"content": "ab"}}
     with pytest.raises(RuntimeError):  # đứt giữa chừng không được coi là xong
         api.read_stream(lines[:2])
+
+
+def test_llm_url_khong_bat_server(monkeypatch):
+    from legal_rag import local_llm as L
+    monkeypatch.setenv("LLM_URL", "http://llm:8080")
+    monkeypatch.setattr(L.subprocess, "Popen", lambda *a, **k: 1 / 0)
+    monkeypatch.setattr(L.LocalAPI, "_alive", lambda self: True)
+    with L.LocalAPI("gemma-4-e4b-q4", think=False) as api:
+        assert api.url == "http://llm:8080"

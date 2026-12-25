@@ -117,6 +117,10 @@ trình duyệt vào Claude Console), hoặc đặt biến môi trường `ANTHRO
 **Đã làm (2026-12-24):** FastAPI ở `src/legal_rag/app.py`. UI là một trang HTML do FastAPI phục vụ thay cho Streamlit: chỉ có một ô hỏi và danh sách kết quả,
 không đáng thêm một server và một nhóm thư viện nữa. Trang tô sáng đoạn luật model đã dùng và hiện tiến độ thật (llama-server chạy streaming). Kiểm thử bằng pytest với model giả.
 
+**Docker Compose và Qdrant (2026-12-25):** `compose.yaml` có bốn dịch vụ: `qdrant`, `setup` (chạy một lần: tải dữ liệu và model, embed, nạp Qdrant),
+`llm` (llama.cpp, cùng tham số với `local_llm.py`) và `app`. App chọn Qdrant khi có `QDRANT_URL`, và gọi model có sẵn khi có `LLM_URL`; không đặt thì chạy như cũ.
+Chỉ `app` mở cổng, và chỉ ở 127.0.0.1. So sánh với numpy: [05 mục Q1](05-nhat-ky-thi-nghiem.md#q1--chuyển-vector-sang-qdrant).
+
 **Tracing (2026-12-25):** ghi mỗi câu hỏi thành một dòng JSON (`src/legal_rag/trace.py`) thay cho Langfuse. Langfuse tự host cần thêm
 Postgres, ClickHouse, Redis và kho file, quá nặng cho app một người dùng trên một máy. Mỗi dòng có điều luật tìm được, trích dẫn, token, lỗi,
 và thời gian từng bước: tìm, bật model, đọc, viết.
