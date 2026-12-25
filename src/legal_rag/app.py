@@ -35,6 +35,7 @@ from legal_rag import trace
 from legal_rag.chunking import doc_label
 from legal_rag.generate import SYSTEM_V3, AnswerV3, CachedClient, build_prompt, fit_diem, generate_v3
 from legal_rag.local_llm import LocalAPI
+from legal_rag.scope import doc_scopes
 
 RETRIEVAL = D.ROOT / "experiments" / "configs" / "E37.yaml"
 MODEL, K, MAX_WORDS = "gemma-4-e4b-q4", 5, 400  # MAX_WORDS và prompt v3: xem PROMPTS trong generate.py
@@ -93,6 +94,7 @@ class Assistant:
     def __init__(self, corpus: dict[str, D.Article], retriever, model=None):
         self.corpus, self.retriever, self.model = corpus, retriever, model or LazyModel()
         self.client = CachedClient(MODEL, self.model, "none")
+        self.scopes = doc_scopes(corpus)
         self._lock = threading.Lock()  # llama-server chỉ chạy một câu mỗi lúc, và CPU cũng chỉ đủ cho một
         self._ctx: list[str] = []
         self._draft = ""
@@ -110,7 +112,8 @@ class Assistant:
 
     def _article(self, aid: str) -> dict:
         a = self.corpus[aid]
-        return {"id": a.id, "document": doc_label(a.doc_id), "title": a.title, "text": a.text}
+        return {"id": a.id, "document": doc_label(a.doc_id), "title": a.title, "text": a.text,
+                "scope": self.scopes.get(a.doc_id, {})}
 
     def search(self, query: str, k: int) -> dict:
         t0 = time.perf_counter()

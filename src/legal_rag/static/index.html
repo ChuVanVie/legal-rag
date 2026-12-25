@@ -42,6 +42,9 @@ h2 { font-size: 22px; line-height: 1.3; font-weight: 600; margin: 0 0 14px; text
 #text { white-space: pre-wrap; font-size: 17px; line-height: 1.7; overflow-wrap: anywhere; }
 .cite { display: inline; padding: 0; border: 0; background: none; color: var(--link); font-size: 15px; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
 .cite:hover { background: var(--mark); color: var(--ink); }
+.who { margin: 22px 0 0; font-size: 15px; } .who h3 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
+.who p { margin: 0 0 8px; } .who b { display: block; font-weight: 400; color: var(--soft); }
+.leaf details { margin: 0 0 14px; font: 14px/1.6 "Be Vietnam Pro", "Segoe UI", sans-serif; } .leaf summary { cursor: pointer; color: var(--link); padding: 3px 0; } .leaf details p { margin: 6px 0; }
 .meta { color: var(--soft); font-size: 14px; margin: 20px 0 0; padding-top: 14px; border-top: 1px solid var(--line); }
 .steps { list-style: none; margin: 0; padding: 0; }
 .steps li { display: grid; grid-template-columns: 26px 1fr; gap: 10px; padding: 8px 0; color: var(--soft); }
@@ -53,13 +56,13 @@ h2 { font-size: 22px; line-height: 1.3; font-weight: 600; margin: 0 0 14px; text
 
 .book { background: var(--page); border-radius: 12px; overflow: hidden; }
 .tabs { display: flex; align-items: stretch; overflow-x: auto; background: var(--line); }
-.tabs button { flex: 1 1 0; min-height: 60px; padding: 8px 12px; border: 0; background: none; text-align: left; font-size: 13px; line-height: 1.4; color: var(--soft); overflow-wrap: anywhere; display: flex; flex-direction: column; justify-content: flex-start; }
-.tabs b { font-size: 15px; font-weight: 600; color: var(--ink); }
+.tabs button { flex: 1 1 0; min-height: 60px; padding: 8px 10px; border: 0; background: none; text-align: left; font-size: 13px; line-height: 1.4; color: var(--soft); overflow-wrap: anywhere; display: flex; flex-direction: column; justify-content: flex-start; }
+.tabs b { display: flex; flex-wrap: wrap; align-items: center; gap: 0 5px; white-space: nowrap; font-size: 15px; font-weight: 600; color: var(--ink); }
 .tabs [aria-selected=true] { background: var(--page); }
-.tabs i { font-style: normal; font-weight: 400; font-size: 13px; line-height: 1.3; margin-left: 6px; padding: 1px 5px; background: var(--mark); color: var(--ink); }
+.tabs i { font-style: normal; font-weight: 400; font-size: 13px; line-height: 1.3; padding: 1px 4px; background: var(--mark); color: var(--ink); }
 .leaf { min-height: 320px; max-height: min(68vh, 680px); overflow-y: auto; padding: 20px clamp(18px, 3vw, 40px) 32px; font: 18px/1.65 "Times New Roman", Tinos, serif; overflow-wrap: anywhere; position: relative; }
 .leaf .doc { margin: 0 0 4px; color: var(--soft); font: 14px/1.5 "Be Vietnam Pro", "Segoe UI", sans-serif; }
-.leaf h3 { font-size: 20px; line-height: 1.4; margin: 0 0 14px; } .leaf div { white-space: pre-wrap; }
+.leaf h3 { font-size: 20px; line-height: 1.4; margin: 0 0 14px; } .leaf > div { white-space: pre-wrap; }
 .fold { display: block; width: 100%; min-height: 36px; margin: 8px 0; padding: 4px 12px; text-align: left; border: 1px dashed light-dark(#a3b3b4, #526264); border-radius: 6px; background: none; color: var(--soft); font: 14px "Be Vietnam Pro", "Segoe UI", sans-serif; }
 .fold:hover { color: var(--ink); background: var(--bg); }
 mark { background: var(--mark); color: inherit; padding: 2px 0; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
@@ -91,6 +94,7 @@ footer { background: var(--page); } footer .in { padding-block: 32px; }
     <h2 id="head" aria-live="polite"></h2>
     <ol class="steps" id="steps" hidden></ol>
     <div id="text"></div>
+    <div class="who" id="who" hidden></div>
     <p class="meta" id="meta" hidden></p>
   </section>
   <section class="book" id="book" hidden aria-label="Điều luật tìm được">
@@ -165,10 +169,23 @@ function show(id, jump = true) {
     if (hit) { flush(); body.append(p); } else plain.push(p);
   }
   flush();
-  $('leaf').replaceChildren(el('p', 'doc', s.document), el('h3', '', s.title), body);
+  $('leaf').replaceChildren(el('p', 'doc', s.document), el('h3', '', s.title), ...scopeBox(s), body);
   if (!jump) return;
   const m = $('leaf').querySelector('mark'), near = m && m.offsetTop < $('leaf').clientHeight * .6; // thấy sẵn thì giữ nguyên tiêu đề
   $('leaf').scrollTo({ top: m && !near ? Math.max(0, m.offsetTop - 90) : 0, behavior: smooth() });
+}
+const clip = (s, n) => { const w = s.split(' '); return w.length > n ? w.slice(0, n).join(' ') + ' …' : s; };
+// Nguyên văn từ luật, không qua model: một điều đọc riêng dễ tưởng là quy định chung cho mọi người.
+function drawWho() {
+  const docs = [...new Map(sources.filter(s => cited.includes(s.id) && (s.scope.who || s.scope.about)).map(s => [s.document, s.scope])).entries()];
+  $('who').replaceChildren(el('h3', '', 'Văn bản được dẫn áp dụng cho ai'), ...docs.map(([d, s]) => { const p = el('p'); p.append(el('b', '', d), clip(s.who || s.about, 32)); return p; }));
+  $('who').hidden = !docs.length;
+}
+function scopeBox(s) {
+  if (!s.scope.who && !s.scope.about) return [];
+  const d = el('details'); d.append(el('summary', '', 'Văn bản này quy định gì, cho ai'));
+  for (const t of [s.scope.about, s.scope.who]) if (t) d.append(el('p', '', t));
+  return [d];
 }
 function drawTabs() {
   $('tabs').replaceChildren(...sources.map((s, i) => {
@@ -216,6 +233,7 @@ function draw(r) {
   if (r.status !== 'ok') { $('head').textContent = 'Chưa trả lời được'; $('text').textContent = 'Model không viết xong câu trả lời. Hãy hỏi ngắn hoặc cụ thể hơn.'; }
   else if (!r.answered) { $('head').textContent = 'Không tìm thấy quy định phù hợp'; $('text').textContent = 'Không có đoạn nào trong 5 điều luật tìm được trả lời đúng điều bạn hỏi, nên hệ thống không trả lời thay vì đoán. Bạn vẫn có thể mở từng điều luật đó để đọc.'; }
   else { $('head').textContent = 'Trả lời'; drawAnswer(r.answer); }
+  drawWho();
   show(quotes[0]?.article_id ?? cited[0] ?? sources[0].id);
   const s = Math.round(r.usage.generate_seconds), n = r.usage.input_tokens.toLocaleString('vi-VN');
   $('meta').textContent = r.cached ? `Câu này đã được trả lời từ trước nên hiện ngay. Khi chạy thật, model mất ${s} giây để đọc ${n} token và viết ${r.usage.output_tokens} token.`
@@ -227,7 +245,7 @@ async function ask(q, push = true) {
   if (busy) return; busy = true;
   if (push && here() !== q) history.pushState(null, '', '?' + new URLSearchParams({ q }));
   $('ask').disabled = true; for (const c of $('chips').children) c.disabled = true;
-  $('main').hidden = false; $('book').hidden = true; $('meta').hidden = true; $('steps').hidden = true;
+  $('main').hidden = false; $('book').hidden = true; $('meta').hidden = true; $('who').hidden = true; $('steps').hidden = true;
   $('text').replaceChildren(); $('asked').textContent = q; $('head').textContent = 'Đang tìm điều luật'; quotes = []; cited = []; open = null;
   let timer, live = true;
   try {

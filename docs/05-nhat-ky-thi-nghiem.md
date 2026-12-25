@@ -687,3 +687,24 @@ G5 đã được dùng để đề xuất thứ tự đảo nên số của nó 
   **Chưa** chạy trọn lần đầu vài giờ trên một máy khác.
 - Câu mới đó ("Ô tô vượt đèn đỏ bị phạt bao nhiêu tiền?") chỉ được trả lời cho đường ngang, cầu chung (Điều 47), bỏ sót đèn tín hiệu ở ngã tư (Điều 5, hạng 4 trong nguồn).
   Cùng nhóm lỗi "luật có thật nhưng lệch điều được hỏi" ở M3.
+
+## Giai đoạn 6 — Nâng cao
+
+### G7 — Cho biết văn bản áp dụng cho ai
+- **Lỗi cần sửa:** "Người lao động được nghỉ phép năm bao nhiêu ngày?" được trả lời bằng nghị định về người giúp việc gia đình như thể là luật chung (xem M3).
+- **Dữ liệu:** `src/legal_rag/scope.py` lấy phần đầu các điều "Phạm vi điều chỉnh", "Đối tượng áp dụng" (Điều 1–3) của từng văn bản. Có cho 2.951/3.266 văn bản,
+  phủ 96% số điều luật. 4% còn lại chủ yếu là văn bản ban hành kèm quy chế.
+- **Thử 1, đưa vào prompt (v4):** thêm thuộc tính `pham_vi` cho mỗi nguồn và dặn model nói rõ khi văn bản chỉ dành cho một nhóm. Thử trên đúng câu hỏng và một câu đối chứng:
+
+  | | Câu nghỉ phép | Câu mũ bảo hiểm (đối chứng) |
+  |---|---|---|
+  | v3 (đang dùng) | sai: "người lao động chung", 112 giây | đúng, 245 giây |
+  | v4, bản đầu | **đúng**, 189 giây | đúng, nhưng chép cả phạm vi vào `applies_to`, 331 giây |
+  | v4, `applies_to` viết ngắn | **sai lại**, 312 giây | đúng, 183 giây |
+
+  Chỉ đổi cách dặn về độ dài mà lỗi quay lại, trong khi câu hỏi, nguồn và `pham_vi` y hệt. **Bỏ v4:** model nhỏ dùng thông tin này không ổn định, và sửa prompt tiếp trên một câu
+  là chạy theo nhiễu. Chưa đo trên bộ câu mới nên không kết luận v4 tốt hay kém nói chung.
+- **Thử 2, để code hiện (đang dùng):** dưới câu trả lời, app in nguyên văn đối tượng áp dụng của từng văn bản được dẫn; bản dài hơn nằm trong khung điều luật.
+  Không qua model nên luôn đúng với nguồn và không thêm thời gian. Câu trả lời của model **không** đổi, vẫn có thể ghi "người lao động chung"; người đọc có ngay thông tin để thấy chỗ lệch.
+- **Không giúp được:** câu "Ô tô vượt đèn đỏ" (Q2), vì đường ngang và ngã tư nằm trong cùng một nghị định.
+- **Bài học:** khi một thông tin có thể lấy chắc chắn bằng code thì hiện thẳng ra, đừng nhờ model nhỏ nhớ nhắc lại.
