@@ -87,7 +87,10 @@ def test_cau_da_co_trong_cache_khong_bat_model(make, monkeypatch):
         assert not c.post("/ask", json={"question": "Vượt đèn đỏ?"}).json()["cached"]
         assert [e["ready"] for e in c.get("/examples").json()] == [True, False]
         api.parse = None  # gọi tới model là lỗi
-        assert c.post("/ask", json={"question": "Vượt đèn đỏ?"}).json()["cached"]
+        a._ctx, a._draft = [B.id], "đang viết"
+        with a._lock:  # model đang bận câu khác vẫn trả lời được, và không xoá tiến độ của câu đó
+            assert c.post("/ask", json={"question": "Vượt đèn đỏ?"}).json()["cached"]
+        assert (a._ctx, a._draft) == ([B.id], "đang viết")
 
 
 def test_tien_do_hien_doan_dang_chep(make):

@@ -62,8 +62,8 @@ uv run python -m legal_rag.app    # API và trang hỏi đáp ở http://127.0.0
 uv run python -m legal_rag.trace  # tổng hợp độ trễ, token, lỗi của các câu đã hỏi trong app
 ```
 
-Trang hỏi đáp cần lệnh `legal_rag.setup` chạy xong. Nút "Trả lời" cần thêm llama.cpp và Gemma 4 E4B (4,9 GB), đặt theo hướng dẫn
-ở đầu [local_llm.py](src/legal_rag/local_llm.py), và 5–6 GB RAM trống. Không cần API key. Nếu chưa có model, nút "Chỉ tìm điều luật" vẫn chạy.
+Trang hỏi đáp cần lệnh `legal_rag.setup` chạy xong. Phần trả lời cần thêm llama.cpp và Gemma 4 E4B (4,9 GB), đặt theo hướng dẫn
+ở đầu [local_llm.py](src/legal_rag/local_llm.py), và 5–6 GB RAM trống. Không cần API key. Nếu chưa có model, trang vẫn hiện 5 điều luật tìm được.
 Câu đã hỏi một lần được lưu trong `data/processed/generation/` nên lần sau hiện ngay; máy mới chưa có file này thì câu mẫu cũng phải chờ model.
 App chỉ nghe ở 127.0.0.1 và chưa có đăng nhập, đừng mở ra mạng.
 

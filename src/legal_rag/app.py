@@ -134,32 +134,31 @@ class Assistant:
         return {"stage": stage, "quotes": quotes}
 
     def ask(self, question: str) -> dict:
-        if not self._lock.acquire(blocking=False):
-            raise Busy
         t0 = time.perf_counter()
+        found = self.search(question, K)
+        ctx = [r["id"] for r in found["results"]][::-1]  # hạng 1 đứng cuối, sát câu hỏi
+        cached = self._cached(question, ctx)
+        # câu có sẵn không cần model, nên trả lời được cả khi model đang bận câu khác
+        if not cached and not self._lock.acquire(blocking=False):
+            raise Busy
         first: list[float] = []  # lúc model viết ra chữ đầu tiên
-        log = {"question": question, "model": MODEL, "retrieval": RETRIEVAL.stem, "status": "error", "answered": False, "cached": False,
-               "sources": [], "cited": [], "input_tokens": 0, "output_tokens": 0}
-        steps = {"search": 0.0, "load": 0.0, "read": 0.0, "write": 0.0}
-        self.model.load_seconds = 0.0
+        log = {"question": question, "model": MODEL, "retrieval": RETRIEVAL.stem, "status": "error", "answered": False, "cached": cached,
+               "sources": [[r["id"], r["score"]] for r in found["results"]], "cited": [], "input_tokens": 0, "output_tokens": 0}
+        steps = {"search": found["seconds"], "load": 0.0, "read": 0.0, "write": 0.0}
 
         def on_text(t: str) -> None:
             first or first.append(time.perf_counter())
             self._draft = t
 
         try:
-            found = self.search(question, K)
-            ctx = [r["id"] for r in found["results"]][::-1]  # hạng 1 đứng cuối, sát câu hỏi
-            self._ctx, self._draft = ctx, ""
-            self.model.on_text = on_text
-            cached = self._cached(question, ctx)
-            steps["search"] = found["seconds"]
-            log |= {"cached": cached, "sources": [[r["id"], r["score"]] for r in found["results"]]}
+            if not cached:  # không đụng tới tiến độ của câu đang chạy
+                self._ctx, self._draft = ctx, ""
+                self.model.load_seconds, self.model.on_text = 0.0, on_text
             t1 = time.perf_counter()
             g = generate_v3(self.client, question, [self.corpus[d] for d in ctx], MAX_WORDS)
             ok = g.status == "ok"
-            steps["load"] = self.model.load_seconds
             if first:
+                steps["load"] = self.model.load_seconds
                 steps |= {"read": first[0] - t1 - steps["load"], "write": time.perf_counter() - first[0]}
             log |= {"status": g.status, "answered": ok and g.found, "cited": g.cited if ok else [],
                     "input_tokens": g.input_tokens, "output_tokens": g.output_tokens}
@@ -177,7 +176,8 @@ class Assistant:
         finally:
             steps["total"] = time.perf_counter() - t0
             trace.write(log | {"seconds": {k: round(v, 3) for k, v in steps.items()}})
-            self._lock.release()
+            if not cached:
+                self._lock.release()
 
     def close(self) -> None:
         self.model.close()
