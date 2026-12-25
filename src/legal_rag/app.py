@@ -30,6 +30,7 @@ from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from legal_rag import data as D
+from legal_rag import trace
 from legal_rag.chunking import doc_label
 from legal_rag.generate import SYSTEM_V3, AnswerV3, CachedClient, build_prompt, fit_diem, generate_v3
 from legal_rag.local_llm import LocalAPI
@@ -55,14 +56,17 @@ class LazyModel:
     def __init__(self):
         self.api: LocalAPI | None = None
         self.on_text = None
+        self.load_seconds = 0.0  # lần bật gần nhất mất bao lâu
 
     @property
     def messages(self) -> LocalAPI:
         if self.api is None:
+            t0 = time.perf_counter()
             api = LocalAPI(MODEL, think=False)
             api.on_text = lambda t: self.on_text and self.on_text(t)
             api.__enter__()
             self.api = api
+            self.load_seconds = time.perf_counter() - t0
         return self.api
 
     def close(self) -> None:
@@ -127,14 +131,33 @@ class Assistant:
     def ask(self, question: str) -> dict:
         if not self._lock.acquire(blocking=False):
             raise Busy
+        t0 = time.perf_counter()
+        first: list[float] = []  # lúc model viết ra chữ đầu tiên
+        log = {"question": question, "model": MODEL, "retrieval": RETRIEVAL.stem, "status": "error", "answered": False, "cached": False,
+               "sources": [], "cited": [], "input_tokens": 0, "output_tokens": 0}
+        steps = {"search": 0.0, "load": 0.0, "read": 0.0, "write": 0.0}
+        self.model.load_seconds = 0.0
+
+        def on_text(t: str) -> None:
+            first or first.append(time.perf_counter())
+            self._draft = t
+
         try:
             found = self.search(question, K)
             ctx = [r["id"] for r in found["results"]][::-1]  # hạng 1 đứng cuối, sát câu hỏi
             self._ctx, self._draft = ctx, ""
-            self.model.on_text = lambda t: setattr(self, "_draft", t)
+            self.model.on_text = on_text
             cached = self._cached(question, ctx)
+            steps["search"] = found["seconds"]
+            log |= {"cached": cached, "sources": [[r["id"], r["score"]] for r in found["results"]]}
+            t1 = time.perf_counter()
             g = generate_v3(self.client, question, [self.corpus[d] for d in ctx], MAX_WORDS)
             ok = g.status == "ok"
+            steps["load"] = self.model.load_seconds
+            if first:
+                steps |= {"read": first[0] - t1 - steps["load"], "write": time.perf_counter() - first[0]}
+            log |= {"status": g.status, "answered": ok and g.found, "cited": g.cited if ok else [],
+                    "input_tokens": g.input_tokens, "output_tokens": g.output_tokens}
             quotes = [{"article_id": ctx[q["source"] - 1], "text": q["text"]}
                       for q in g.quotes or [] if q["matches"] and q["valid"]]
             return {"status": g.status, "answered": ok and g.found, "answer": g.answer if ok else "",
@@ -142,10 +165,13 @@ class Assistant:
                     "sources": found["results"], "cached": cached,
                     "usage": {"search_seconds": found["seconds"], "generate_seconds": g.seconds,
                               "input_tokens": g.input_tokens, "output_tokens": g.output_tokens}}
-        except (OSError, RuntimeError):
+        except (OSError, RuntimeError) as e:
+            log["error"] = str(e)
             self.model.close()  # model hỏng thì tắt hẳn, câu sau bật lại từ đầu
             raise
         finally:
+            steps["total"] = time.perf_counter() - t0
+            trace.write(log | {"seconds": {k: round(v, 3) for k, v in steps.items()}})
             self._lock.release()
 
     def close(self) -> None:

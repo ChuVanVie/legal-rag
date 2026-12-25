@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 
 from legal_rag import app as APP
 from legal_rag import generate as G
+from legal_rag import trace as T
 from legal_rag.data import Article
 
 A = Article("100/2019/nđ-cp+5", "100/2019/nđ-cp", "5", "Điều 5. Vượt đèn đỏ", "Phạt 1 triệu đồng.")
@@ -36,6 +37,7 @@ class API:
 @pytest.fixture
 def make(tmp_path, monkeypatch):
     monkeypatch.setattr(G, "GEN_DIR", tmp_path)
+    monkeypatch.setattr(T, "LOG", tmp_path / "logs" / "ask.jsonl")
 
     def f(**kw):
         api = API(**kw)
@@ -94,3 +96,33 @@ def test_tien_do_hien_doan_dang_chep(make):
     with c, a._lock:
         assert c.get("/progress").json() == {"stage": "quoting", "quotes": [{"article_id": A.id, "text": 'Phạt "1" triệ'}]}
     assert a.progress()["stage"] == "idle"
+
+
+def test_ghi_lai_moi_cau_ke_ca_cau_loi(make):
+    a, api, c = make()
+    ok = api.parse
+
+    def parse(**kw):
+        a.model.load_seconds = 0.0
+        a.model.on_text("{")
+        return ok(**kw)
+    api.parse = parse
+    with c:
+        for _ in range(2):  # lần hai lấy từ cache
+            c.post("/ask", json={"question": "Vượt đèn đỏ?"})
+        api.parse = lambda **_: (_ for _ in ()).throw(RuntimeError("hết RAM"))
+        c.post("/ask", json={"question": "câu làm hỏng model"})
+    rows = T.read(T.LOG)
+    assert [(r["status"], r["cached"]) for r in rows] == [("ok", False), ("ok", True), ("error", False)]
+    assert rows[0]["cited"] == [A.id] and rows[0]["sources"][0] == [A.id, 2.0] and rows[0]["output_tokens"] == 5
+    assert rows[1]["seconds"]["read"] == rows[1]["seconds"]["write"] == 0
+    text = T.summary(rows)
+    assert "3 câu: 1 câu chạy model, 1 câu lấy từ cache, 0 câu từ chối, 1 câu lỗi" in text and "hết RAM" in text
+
+
+def test_khong_ghi_duoc_log_van_tra_loi(make, tmp_path, monkeypatch):
+    monkeypatch.setattr(T, "LOG", tmp_path / "file" / "ask.jsonl")
+    (tmp_path / "file").write_text("")
+    with make()[2] as c:
+        monkeypatch.setattr(T, "LOG", tmp_path / "file" / "ask.jsonl")
+        assert c.post("/ask", json={"question": "Vượt đèn đỏ?"}).status_code == 200

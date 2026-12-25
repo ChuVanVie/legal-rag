@@ -37,7 +37,7 @@ Thứ tự đọc gợi ý: 01 → 02 → 03 → 04, còn 05 và 06 dùng để 
 - [x] Giai đoạn 4 — Chunking (test R@5: hybrid theo khoản .918 ở 41 ms, không cần rerank)
 - [ ] Giai đoạn 5 — Sinh câu trả lời (gần xong: đã chốt cấu hình, còn chờ người chấm tay)
 - [ ] Giai đoạn 6 — Kỹ thuật nâng cao
-- [ ] Giai đoạn 7 — Triển khai (đã có API và trang hỏi đáp chạy trên máy; chưa có Docker, Qdrant, tracing)
+- [ ] Giai đoạn 7 — Triển khai (đã có API và trang hỏi đáp chạy trên máy; có ghi lại từng câu hỏi; chưa có Docker, Qdrant)
 
 ## Chạy
 
@@ -52,6 +52,7 @@ uv run pytest                     # kiểm tra các hàm metric
 uv run python -m legal_rag.experiment experiments/configs/E04.yaml   # chạy 1 thí nghiệm trên dev
 uv run python -m legal_rag.retrievers.dense intfloat/multilingual-e5-small --chunks experiments/configs/E37.yaml   # embed theo khoản, chạy một lần, lâu
 uv run python -m legal_rag.app    # API và trang hỏi đáp ở http://127.0.0.1:8000
+uv run python -m legal_rag.trace  # tổng hợp độ trễ, token, lỗi của các câu đã hỏi trong app
 ```
 
 Trang hỏi đáp cần embedding ở lệnh ngay trên. Nút "Trả lời" cần thêm llama.cpp và Gemma 4 E4B (4,9 GB), đặt theo hướng dẫn
@@ -76,6 +77,7 @@ legal-rag/
 │   ├── chunking.py
 │   ├── generate.py       # LLM sinh câu trả lời
 │   ├── app.py            # API + trang hỏi đáp (giai đoạn 7)
+│   ├── trace.py          # ghi lại từng câu hỏi của app
 │   ├── static/           # trang HTML
 │   └── evaluate.py       # metric
 ├── experiments/          # cấu hình + kết quả từng lần chạy

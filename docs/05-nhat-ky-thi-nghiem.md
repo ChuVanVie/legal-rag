@@ -655,6 +655,10 @@ G5 đã được dùng để đề xuất thứ tự đảo nên số của nó 
 
   Năm ca hỏng: giấy bảo vệ đặc biệt (hỏi định nghĩa, trả lời hình thức), kiểm định nước thải (hỏi điều kiện phòng, trả lời trách nhiệm cán bộ), chốt gác đường sắt
   (tự dựng định nghĩa từ điều khác), máy tuốt lúa (hỏi mức phạt, trả lời miễn phí đường bộ), nhân viên xe buýt (lấy mức phạt của người lái).
+- **Thêm một kiểu hỏng gặp khi thử app (2026-12-25, một câu, ngoài 55 ca trên):** hỏi "Người lao động được nghỉ phép năm bao nhiêu ngày?", model lấy Điều 23
+  Nghị định 27/2014/NĐ-CP và ghi là cho "người lao động chung". Nghị định này chỉ áp dụng cho người giúp việc gia đình (Điều 1, Điều 2), nhưng bản thân Điều 23
+  không nhắc tới điều đó và kho dữ liệu không có tên văn bản, nên model không có cách nào biết. Hướng thử: đưa kèm "Phạm vi điều chỉnh" và "Đối tượng áp dụng"
+  của văn bản vào ngữ cảnh, đo trên dev trước khi dùng.
 - **Hệ quả:** phần dễ hỏng nhất là khi retrieval trượt. Trên dev, 9,5% câu không có đáp án nào trong top 5. Muốn giảm lỗi thì ưu tiên retrieval và bước từ chối, không phải cách viết câu trả lời.
 - **Chi phí và độ trễ:** 0 đồng tiền API; 5–6 GB RAM. Mỗi câu p50 143 giây, p95 239 giây, đọc 2.728 và viết 500 token. Retrieval 0,05 giây. Chậm như vậy thì chưa dùng làm sản phẩm được.
 - **Giới hạn:** nội dung do Claude đọc, một lần, ít câu, chưa có người chấm. Nhóm bỏ đáp án là tình huống nhân tạo. "Dùng được" vẫn gồm vài câu thiếu ý (ví dụ thiếu biện pháp khắc phục hậu quả).
