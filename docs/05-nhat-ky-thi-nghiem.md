@@ -747,3 +747,13 @@ G5 đã được dùng để đề xuất thứ tự đảo nên số của nó 
      Kho thu nhỏ lấy từ top 10 của hai hệ gốc nên có lợi cho model mới; nó chỉ dùng để sàng, không phải kết quả.
   2. E39 = E37 thay dense bằng model mới, **giữ nguyên trọng số 0,4/0,6**. Chạy dev một lần. Nhận nếu R@5 tăng và p < .05. Tăng mà p ≥ .05 thì ghi lại, app vẫn dùng E37.
   3. Không đụng tới test. Điểm trên train không còn dùng để dò được nữa, vì model đã học các câu đó.
+- **Bước 1, sàng trên 289 câu kiểm tra** (chỉ dense, kho thu nhỏ; học 3 lượt mất 42 phút):
+
+  | | R@1 | R@5 | R@10 | MRR@10 |
+  |---|---|---|---|---|
+  | e5 gốc | .607 | .856 | .886 | .721 |
+  | lượt 1 | .689 | .870 | .934 | .774 |
+  | **lượt 2 (chọn)** | .721 | .898 | .939 | **.805** |
+  | lượt 3 | .708 | **.907** | .939 | .797 |
+
+  Lượt 2 hơn e5 gốc ở R@5 (p = .04) và MRR@10 (p < .001). Lượt 2 và 3 không khác nhau rõ (p = .25 và .14); chọn lượt 2 theo quy tắc MRR@10 đã ghi. Đủ điều kiện embed lại toàn bộ.
