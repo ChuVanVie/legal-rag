@@ -15,3 +15,7 @@ __pycache__/
 # kết quả chạy nặng, giữ lại config.yaml + metrics.json
 experiments/runs/*/run.json
 experiments/*.log
+
+# báo cáo và ghi chép của skill unslop-anything
+.unslop-anything/
+.playwright-mcp/
