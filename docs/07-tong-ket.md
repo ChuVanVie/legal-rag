@@ -1,6 +1,6 @@
 # 07. Tổng kết
 
-Viết ngày 2026-12-25, sau giai đoạn 7. Giai đoạn 5 còn chờ người chấm tay 19 câu, giai đoạn 6 chưa làm.
+Viết ngày 2026-12-25, sau giai đoạn 7. Giai đoạn 5 còn chờ người chấm tay 19 câu, giai đoạn 6 mới làm phần hiện đối tượng áp dụng (G7).
 Chi tiết từng thí nghiệm nằm ở [05-nhat-ky-thi-nghiem.md](05-nhat-ky-thi-nghiem.md).
 
 ## Kết quả
@@ -33,6 +33,8 @@ Trả lời bằng Gemma 4 E4B 4-bit trên CPU, 55 ca trên dev (Claude đọc, 
 6. **Ghi quy tắc chọn trước khi chạy.** Ở G5, kết quả đẹp nhưng chưa đạt mức đã ghi, nên phải thử lại trên câu mới (G6) thay vì sửa mức.
 7. **Công cụ lớn hơn không tự làm kết quả tốt hơn.** Với 213.926 vector, Qdrant vét cạn cho đúng kết quả của numpy và chậm hơn khoảng 20 ms. Lý do dùng nó là vận hành, không phải chất lượng.
 
+8. **Điều gì code làm chắc được thì đừng nhờ model.** Đưa đối tượng áp dụng của văn bản vào prompt lúc có tác dụng lúc không; để app tự in ra cạnh câu trả lời thì luôn đúng với nguồn (G7).
+
 ## Mốc M4
 
 - **Người khác chạy được không?** Có `docker compose up`, đã chạy trọn trên máy này với dữ liệu có sẵn. Bước tải dữ liệu và embed đã thử riêng trong container trống.
@@ -47,6 +49,5 @@ Trả lời bằng Gemma 4 E4B 4-bit trên CPU, 55 ca trên dev (Claude đọc, 
 
 ## Nên làm tiếp
 
-1. **Cho model biết văn bản áp dụng cho ai:** đưa kèm "Phạm vi điều chỉnh" và "Đối tượng áp dụng" vào ngữ cảnh. Nhắm thẳng vào lỗi ở bài học 4.
-2. **Từ chối tốt hơn khi tìm trượt:** 9,5% câu dev không có đáp án nào trong top 5, và đó là nơi câu trả lời hỏng.
-3. **Model nhanh hơn:** GPU hoặc API. Tốc độ hiện tại chỉ hợp để trình diễn với câu đã chạy trước.
+1. **Từ chối tốt hơn khi tìm trượt:** 9,5% câu dev không có đáp án nào trong top 5, và đó là nơi câu trả lời hỏng.
+2. **Model nhanh hơn:** GPU hoặc API. Tốc độ hiện tại chỉ hợp để trình diễn với câu đã chạy trước.
