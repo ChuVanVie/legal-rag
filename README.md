@@ -23,6 +23,7 @@ rerank, chunking, sinh câu trả lời có trích dẫn, đánh giá và triể
 | [docs/04-cong-nghe.md](docs/04-cong-nghe.md) | Kiến trúc, công nghệ cho từng giai đoạn, lý do chọn, phương án thay thế, chi phí |
 | [docs/05-nhat-ky-thi-nghiem.md](docs/05-nhat-ky-thi-nghiem.md) | Mẫu ghi thí nghiệm và bảng kết quả (leaderboard) |
 | [docs/06-thuat-ngu.md](docs/06-thuat-ngu.md) | Giải thích thuật ngữ |
+| [docs/07-tong-ket.md](docs/07-tong-ket.md) | Kết quả cuối và các bài học rút ra |
 
 Thứ tự đọc gợi ý: 01 → 02 → 03 → 04, còn 05 và 06 dùng để tra cứu trong lúc làm.
 
@@ -37,7 +38,7 @@ Thứ tự đọc gợi ý: 01 → 02 → 03 → 04, còn 05 và 06 dùng để 
 - [x] Giai đoạn 4 — Chunking (test R@5: hybrid theo khoản .918 ở 41 ms, không cần rerank)
 - [ ] Giai đoạn 5 — Sinh câu trả lời (gần xong: đã chốt cấu hình, còn chờ người chấm tay)
 - [ ] Giai đoạn 6 — Kỹ thuật nâng cao
-- [ ] Giai đoạn 7 — Triển khai (đã có API và trang hỏi đáp chạy trên máy; có ghi lại từng câu hỏi, Qdrant và Docker Compose; còn bài tổng kết)
+- [x] Giai đoạn 7 — Triển khai (API, trang hỏi đáp, Qdrant, Docker Compose, ghi lại từng câu hỏi; [tổng kết](docs/07-tong-ket.md); chưa thử trọn từ đầu trên máy khác)
 
 ## Chạy bằng Docker
 
