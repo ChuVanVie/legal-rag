@@ -17,7 +17,7 @@ from qdrant_client import QdrantClient
 from qdrant_client import models as M
 
 from legal_rag import data as D
-from legal_rag.retrievers.dense import EMB_DIR, PREFIXES, _slug, load_model
+from legal_rag.retrievers.dense import EMB_DIR, _slug, load_model, prefixes
 
 OVERFETCH = 4  # một điều có thể chiếm nhiều chunk đầu bảng: lấy dư rồi gộp, thiếu thì lấy gấp đôi
 
@@ -69,7 +69,7 @@ class QdrantRetriever:
         self.n_units = self.qc.count(self.name, exact=True).count
         self.corpus = corpus
         self.params = M.SearchParams(exact=exact)
-        self.q_prefix, _ = PREFIXES.get(model_name, ("", ""))
+        self.q_prefix, _ = prefixes(model_name)
         self.model = load_model(model_name, max_len)
 
     def _one(self, vector: np.ndarray, k: int) -> list[tuple[str, float]]:

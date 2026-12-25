@@ -25,6 +25,7 @@ from legal_rag import data as D
 from legal_rag import text as T
 
 EMB_DIR = D.PROCESSED_DIR / "emb"
+MODELS_DIR = D.PROCESSED_DIR / "models"  # model tự fine-tune, tên trong config là "local/<thư mục>"
 BLOCK = 2048
 OVERLAP = 64
 
@@ -35,6 +36,12 @@ PREFIXES = {
     "intfloat/multilingual-e5-large": ("query: ", "passage: "),
     "BAAI/bge-m3": ("", ""),  # không cần tiền tố; embed trên Colab (notebooks/colab_embed.ipynb)
 }
+
+
+def prefixes(model_name: str) -> tuple[str, str]:
+    if model_name.startswith("local/e5-"):
+        return "query: ", "passage: "
+    return PREFIXES.get(model_name, ("", ""))
 
 
 def _slug(model_name: str) -> str:
@@ -48,6 +55,8 @@ def load_model(model_name: str, max_len: int):
     from sentence_transformers import SentenceTransformer
 
     torch.set_num_threads(os.cpu_count() or 4)  # đo thử: 8 luồng nhanh hơn 4 luồng khoảng 8%
+    if model_name.startswith("local/"):
+        model_name = str(MODELS_DIR / model_name.removeprefix("local/"))
     m = SentenceTransformer(model_name, device="cpu")
     m.max_seq_length = max_len
     return m
@@ -103,7 +112,7 @@ def build_embeddings(model_name: str, mode: str, max_len: int = 512, batch_size:
     corpus = D.load_corpus(drop_aliases=False)
     out = EMB_DIR / _slug(model_name)
     out.mkdir(parents=True, exist_ok=True)
-    _, p_prefix = PREFIXES.get(model_name, ("", ""))
+    _, p_prefix = prefixes(model_name)
     model = load_model(model_name, max_len)
 
     first = out / f"first_{max_len}.npy"
@@ -129,7 +138,7 @@ def build_chunk_embeddings(model_name: str, chunks: list, tag: str, max_len: int
     f = out / f"chunks_{tag}_{max_len}.npy"
     if f.exists():
         return
-    _, p_prefix = PREFIXES.get(model_name, ("", ""))
+    _, p_prefix = prefixes(model_name)
     emb = _encode_blocks(load_model(model_name, max_len), [p_prefix + c.text for c in chunks], out, f.stem, batch_size)
     np.save(f, emb)
     f.with_suffix(".ids.json").write_text(json.dumps([c.article_id for c in chunks]), encoding="utf-8")
@@ -157,7 +166,7 @@ class DenseRetriever:
         self.starts = np.flatnonzero([True] + [a != b for a, b in zip(unit_owner, unit_owner[1:])])
         self.n_units = len(keep)
 
-        self.q_prefix, _ = PREFIXES.get(model_name, ("", ""))
+        self.q_prefix, _ = prefixes(model_name)
         self.model = load_model(model_name, max_len)
         self.backend = backend
         if backend == "faiss":
