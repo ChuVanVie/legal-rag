@@ -708,3 +708,30 @@ G5 đã được dùng để đề xuất thứ tự đảo nên số của nó 
   Không qua model nên luôn đúng với nguồn và không thêm thời gian. Câu trả lời của model **không** đổi, vẫn có thể ghi "người lao động chung"; người đọc có ngay thông tin để thấy chỗ lệch.
 - **Không giúp được:** câu "Ô tô vượt đèn đỏ" (Q2), vì đường ngang và ngã tư nằm trong cùng một nghị định.
 - **Bài học:** khi một thông tin có thể lấy chắc chắn bằng code thì hiện thẳng ra, đừng nhờ model nhỏ nhớ nhắc lại.
+
+### G8 — Báo trước khi có thể đã tìm trượt
+- **Câu hỏi:** câu trả lời hỏng gần như chỉ xảy ra khi top 5 không có đáp án (M3). Có đoán được điều đó từ điểm của retrieval, trước khi gọi model không?
+- **Cách làm:** chạy E37 trên train (1.926 câu, 210 câu trượt) và dev (482 câu, 46 câu trượt), thử 12 tín hiệu: điểm hạng 1, khoảng cách với các hạng sau, điểm riêng của BM25 và dense,
+  hai bên có đồng ý không, độ dài câu hỏi. Không dùng tập test, không gọi model sinh.
+- **Kết quả** (AUC đoán "có đáp án trong top 5"; .5 là đoán mò):
+
+  | Tín hiệu | train | dev |
+  |---|---|---|
+  | **Điểm hạng 1 của hybrid** | .836 | **.824** |
+  | Hạng 1 trừ hạng 5 của hybrid | .812 | .813 |
+  | Cosine hạng 1 trừ hạng 5 của dense | .828 | .770 |
+  | BM25 và dense cùng hạng 1 | .703 | .736 |
+  | Hồi quy logistic trên cả 12 | .862 (kiểm chéo) | .828 |
+
+  Gộp cả 12 không hơn rõ một tín hiệu, nên chỉ dùng **điểm hạng 1**.
+- **Ngưỡng 3,25**, là mức gắn cờ 20% câu trên train:
+
+  | | Bị cờ | Bắt được câu trượt | Trượt trong số bị cờ | Trượt trong số không bị cờ |
+  |---|---|---|---|---|
+  | train | 20,0% | 129/210 | 33,5% | 5,3% |
+  | dev | 16,6% | 26/46 | 32,5% | 5,0% |
+
+- **Đối chiếu với 55 ca đã đọc ở M3:** bắt được 3/5 ca hỏng (giấy bảo vệ đặc biệt, chốt gác đường sắt, nhân viên xe buýt), sót nước thải (3,31) và máy tuốt lúa;
+  báo nhầm 2/36 ca dùng được. Câu nghỉ phép ở G7 (2,52) cũng bị cờ; câu ô tô vượt đèn đỏ (4,50) thì không. Các ca bỏ đáp án là tình huống nhân tạo.
+- **Quyết định:** app **cảnh báo** cạnh câu trả lời, không từ chối, vì hai phần ba câu bị cờ vẫn có đáp án.
+- **Giới hạn:** ngưỡng gắn với E37. Điểm này không nhận ra câu ngoài lĩnh vực luật: "cách nấu phở bò" được đúng 3,25; những câu đó vẫn nhờ bước từ chối của model.
