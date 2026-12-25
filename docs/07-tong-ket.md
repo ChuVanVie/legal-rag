@@ -1,6 +1,6 @@
 # 07. Tổng kết
 
-Viết ngày 2026-12-25, sau giai đoạn 7. Giai đoạn 5 còn chờ người chấm tay 19 câu, giai đoạn 6 mới làm phần hiện đối tượng áp dụng (G7).
+Viết ngày 2026-12-25, sau giai đoạn 7. Giai đoạn 5 còn chờ người chấm tay 19 câu, giai đoạn 6 mới làm hai phần: hiện đối tượng áp dụng (G7) và cảnh báo khi có thể đã tìm trượt (G8).
 Chi tiết từng thí nghiệm nằm ở [05-nhat-ky-thi-nghiem.md](05-nhat-ky-thi-nghiem.md).
 
 ## Kết quả
@@ -49,5 +49,6 @@ Trả lời bằng Gemma 4 E4B 4-bit trên CPU, 55 ca trên dev (Claude đọc, 
 
 ## Nên làm tiếp
 
-1. **Từ chối tốt hơn khi tìm trượt:** 9,5% câu dev không có đáp án nào trong top 5, và đó là nơi câu trả lời hỏng.
+1. **Giảm số câu tìm trượt:** 9,5% câu dev không có đáp án nào trong top 5, và đó là nơi câu trả lời hỏng. App đã cảnh báo được hơn một nửa số câu này (G8),
+   nhưng chưa tìm đúng thêm. Hướng thử: fine-tune embedding trên Colab.
 2. **Model nhanh hơn:** GPU hoặc API. Tốc độ hiện tại chỉ hợp để trình diễn với câu đã chạy trước.

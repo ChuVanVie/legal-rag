@@ -42,6 +42,7 @@ h2 { font-size: 22px; line-height: 1.3; font-weight: 600; margin: 0 0 14px; text
 #text { white-space: pre-wrap; font-size: 17px; line-height: 1.7; overflow-wrap: anywhere; }
 .cite { display: inline; padding: 0; border: 0; background: none; color: var(--link); font-size: 15px; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
 .cite:hover { background: var(--mark); color: var(--ink); }
+.unsure { margin: 0 0 16px; padding: 10px 14px; border: 1px solid light-dark(#b98a00, #c9a640); border-radius: 6px; font-size: 15px; } .unsure b { font-weight: 600; }
 .who { margin: 22px 0 0; font-size: 15px; } .who h3 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
 .who p { margin: 0 0 8px; } .who b { display: block; font-weight: 400; color: var(--soft); }
 .leaf details { margin: 0 0 14px; font: 14px/1.6 "Be Vietnam Pro", "Segoe UI", sans-serif; } .leaf summary { cursor: pointer; color: var(--link); padding: 3px 0; } .leaf details p { margin: 6px 0; }
@@ -93,6 +94,7 @@ footer { background: var(--page); } footer .in { padding-block: 32px; }
     <p class="asked" id="asked"></p>
     <h2 id="head" aria-live="polite"></h2>
     <ol class="steps" id="steps" hidden></ol>
+    <p class="unsure" id="unsure" hidden><b>Nên kiểm tra kỹ.</b> Câu này không khớp rõ với điều luật nào. Ở những câu như vậy, khoảng 1/3 số lần 5 điều tìm được không có điều đúng.</p>
     <div id="text"></div>
     <div class="who" id="who" hidden></div>
     <p class="meta" id="meta" hidden></p>
@@ -233,7 +235,7 @@ function draw(r) {
   if (r.status !== 'ok') { $('head').textContent = 'Chưa trả lời được'; $('text').textContent = 'Model không viết xong câu trả lời. Hãy hỏi ngắn hoặc cụ thể hơn.'; }
   else if (!r.answered) { $('head').textContent = 'Không tìm thấy quy định phù hợp'; $('text').textContent = 'Không có đoạn nào trong 5 điều luật tìm được trả lời đúng điều bạn hỏi, nên hệ thống không trả lời thay vì đoán. Bạn vẫn có thể mở từng điều luật đó để đọc.'; }
   else { $('head').textContent = 'Trả lời'; drawAnswer(r.answer); }
-  drawWho();
+  drawWho(); $('unsure').hidden = !(r.unsure && r.answered);
   show(quotes[0]?.article_id ?? cited[0] ?? sources[0].id);
   const s = Math.round(r.usage.generate_seconds), n = r.usage.input_tokens.toLocaleString('vi-VN');
   $('meta').textContent = r.cached ? `Câu này đã được trả lời từ trước nên hiện ngay. Khi chạy thật, model mất ${s} giây để đọc ${n} token và viết ${r.usage.output_tokens} token.`
@@ -245,7 +247,7 @@ async function ask(q, push = true) {
   if (busy) return; busy = true;
   if (push && here() !== q) history.pushState(null, '', '?' + new URLSearchParams({ q }));
   $('ask').disabled = true; for (const c of $('chips').children) c.disabled = true;
-  $('main').hidden = false; $('book').hidden = true; $('meta').hidden = true; $('who').hidden = true; $('steps').hidden = true;
+  $('main').hidden = false; $('book').hidden = true; $('meta').hidden = true; $('who').hidden = true; $('unsure').hidden = true; $('steps').hidden = true;
   $('text').replaceChildren(); $('asked').textContent = q; $('head').textContent = 'Đang tìm điều luật'; quotes = []; cited = []; open = null;
   let timer, live = true;
   try {

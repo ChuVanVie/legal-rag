@@ -70,6 +70,16 @@ def test_search_trang_chu_va_kiem_dau_vao(make):
         assert c.get("/health", headers={"host": "evil.example"}).status_code == 400
 
 
+def test_canh_bao_khi_diem_tim_thap(make, monkeypatch):
+    a, _, c = make()
+    with c:
+        assert c.post("/ask", json={"question": "Vượt đèn đỏ?"}).json()["unsure"]  # điểm hạng 1 là 2.0
+        monkeypatch.setattr(a.retriever, "search", lambda q, k: [(A.id, APP.UNSURE_BELOW)], raising=False)
+        assert not c.get("/search", params={"q": "đèn đỏ"}).json()["unsure"]
+        monkeypatch.setattr(a.retriever, "search", lambda q, k: [], raising=False)
+        assert c.get("/search", params={"q": "đèn đỏ"}).json()["unsure"]
+
+
 def test_dang_ban_va_loi_model(make):
     a, _, c = make()
     with c:

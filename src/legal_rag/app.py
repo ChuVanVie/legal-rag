@@ -39,6 +39,9 @@ from legal_rag.scope import doc_scopes
 
 RETRIEVAL = D.ROOT / "experiments" / "configs" / "E37.yaml"
 MODEL, K, MAX_WORDS = "gemma-4-e4b-q4", 5, 400  # MAX_WORDS và prompt v3: xem PROMPTS trong generate.py
+# Điểm hạng 1 dưới mức này thì dễ tìm trượt: trên dev, 32% câu bị cờ không có đáp án trong top 5, câu không bị cờ là 5%.
+# Chọn trên train cho riêng E37 (docs/05 mục G8); đổi retrieval thì phải chọn lại.
+UNSURE_BELOW = 3.25
 STATIC = Path(__file__).parent / "static"
 EXAMPLES = [
     "Xe máy không đội mũ bảo hiểm bị phạt bao nhiêu?",
@@ -118,7 +121,7 @@ class Assistant:
     def search(self, query: str, k: int) -> dict:
         t0 = time.perf_counter()
         hits = self.retriever.search(query, k)
-        return {"seconds": round(time.perf_counter() - t0, 3),
+        return {"seconds": round(time.perf_counter() - t0, 3), "unsure": not hits or hits[0][1] < UNSURE_BELOW,
                 "results": [self._article(d) | {"rank": i, "score": round(float(s), 4)} for i, (d, s) in enumerate(hits, 1)]}
 
     def _cached(self, question: str, ctx: list[str]) -> bool:
@@ -146,7 +149,7 @@ class Assistant:
             raise Busy
         first: list[float] = []  # lúc model viết ra chữ đầu tiên
         log = {"question": question, "model": MODEL, "retrieval": RETRIEVAL.stem, "status": "error", "answered": False, "cached": cached,
-               "sources": [[r["id"], r["score"]] for r in found["results"]], "cited": [], "input_tokens": 0, "output_tokens": 0}
+               "unsure": found["unsure"], "sources": [[r["id"], r["score"]] for r in found["results"]], "cited": [], "input_tokens": 0, "output_tokens": 0}
         steps = {"search": found["seconds"], "load": 0.0, "read": 0.0, "write": 0.0}
 
         def on_text(t: str) -> None:
@@ -169,7 +172,7 @@ class Assistant:
                       for q in g.quotes or [] if q["matches"] and q["valid"]]
             return {"status": g.status, "answered": ok and g.found, "answer": g.answer if ok else "",
                     "cited": g.cited if ok else [], "quotes": quotes if ok and g.found else [],
-                    "sources": found["results"], "cached": cached,
+                    "sources": found["results"], "unsure": found["unsure"], "cached": cached,
                     "usage": {"search_seconds": found["seconds"], "generate_seconds": g.seconds,
                               "input_tokens": g.input_tokens, "output_tokens": g.output_tokens}}
         except (OSError, RuntimeError) as e:
