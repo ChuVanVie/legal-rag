@@ -1,0 +1,23 @@
+{
+  "n_normal": 3,
+  "n_refusal": 2,
+  "n_failed": 0,
+  "gold_in_context": 0.6667,
+  "citation_hit": 0.6667,
+  "citation_hit_when_gold_in_context": 1.0,
+  "citation_precision": 1.0,
+  "faithfulness": null,
+  "relevance": null,
+  "refusal_rate": 1.0,
+  "false_refusal_when_gold_in_context": 0.0,
+  "input_tokens": 1331.3333,
+  "output_tokens": 99.3333,
+  "usd_per_question": 0.0,
+  "p50_seconds": 46.51,
+  "model": "gemma-4-e4b-q4",
+  "judge_model": "none",
+  "run_id": "E37",
+  "k": 3,
+  "max_words": 1200,
+  "no_think": true
+}

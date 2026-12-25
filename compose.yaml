@@ -1,0 +1,45 @@
+# docker compose up --build        rồi mở http://127.0.0.1:8000
+# Lần đầu trên máy mới, `setup` tải khoảng 6 GB và embed vài giờ; các lần sau bỏ qua.
+# Cần khoảng 9 GB RAM cho Docker.
+name: legal-rag
+
+services:
+  qdrant:
+    image: qdrant/qdrant:v1.21.0
+    volumes: [qdrant:/qdrant/storage]
+
+  setup:
+    build: .
+    image: legal-rag
+    command: python -m legal_rag.setup --model
+    environment: &env
+      QDRANT_URL: http://qdrant:6333
+      LLM_URL: http://llm:8080
+    volumes: &data [./data:/app/data, hf:/hf]
+    depends_on: [qdrant]
+
+  llm:
+    image: ghcr.io/ggml-org/llama.cpp:server-b13360
+    # cùng tham số với local_llm.py, nên câu đã có trong cache dùng chung được
+    command: >-
+      -m /models/gemma-4-E4B_q4_0-it.gguf --host 0.0.0.0 --port 8080 -c 12288 -t 4 --parallel 1
+      --reasoning-budget 0 --load-mode none
+    volumes: [./data/local_llm:/models:ro]
+    depends_on:
+      setup: {condition: service_completed_successfully}
+
+  app:
+    image: legal-rag
+    environment: *env
+    volumes: *data
+    ports: ["127.0.0.1:${APP_PORT:-8000}:8000"]  # chưa có đăng nhập, đừng mở ra mạng
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 10s
+      start_period: 120s
+    depends_on:
+      setup: {condition: service_completed_successfully}
+
+volumes:
+  qdrant:
+  hf:

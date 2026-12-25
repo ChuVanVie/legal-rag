@@ -11,6 +11,8 @@ rerank, chunking, sinh câu trả lời có trích dẫn, đánh giá và triể
 > ⚠️ Dữ liệu chốt năm 2021, nhiều văn bản đã hết hiệu lực. Dự án dùng để **học kỹ
 > thuật**, không dùng để tư vấn pháp luật thật.
 
+![Trang hỏi đáp: câu trả lời bên trái, điều luật gốc với đoạn đã dùng được tô sáng bên phải](docs/images/app.png)
+
 ## Tài liệu
 
 | File | Nội dung |
@@ -33,22 +35,37 @@ Thứ tự đọc gợi ý: 01 → 02 → 03 → 04, còn 05 và 06 dùng để 
 - [x] Giai đoạn 2 — Dense retrieval (dev R@5: e5-small .839 so với BM25 .814; hybrid thử trước .860)
 - [x] Giai đoạn 3 — Hybrid + Rerank (test R@5: hybrid .891, thêm rerank .911, so với BM25 .789)
 - [x] Giai đoạn 4 — Chunking (test R@5: hybrid theo khoản .918 ở 41 ms, không cần rerank)
-- [ ] Giai đoạn 5 — Sinh câu trả lời
+- [ ] Giai đoạn 5 — Sinh câu trả lời (gần xong: đã chốt cấu hình, còn chờ người chấm tay)
 - [ ] Giai đoạn 6 — Kỹ thuật nâng cao
-- [ ] Giai đoạn 7 — Triển khai
+- [ ] Giai đoạn 7 — Triển khai (đã có API và trang hỏi đáp chạy trên máy; có ghi lại từng câu hỏi, Qdrant và Docker Compose; còn bài tổng kết)
 
-## Chạy
+## Chạy bằng Docker
+
+```bash
+docker compose up --build         # rồi mở http://127.0.0.1:8000 (đổi cổng: APP_PORT=8001)
+```
+
+Cần khoảng 9 GB RAM cho Docker và 15 GB ổ đĩa. **Lần đầu mất vài giờ** (đo được 2 giờ 42 phút trên i3-10100): `setup` phải tải khoảng 6 GB và embed 213.926 khoản bằng CPU.
+Bị ngắt thì chạy lại lệnh trên, nó làm tiếp phần còn dở. Các lần sau `setup` chỉ mất dưới một phút. Kết quả nằm trong `data/`, dùng chung với cách chạy bên dưới.
+
+## Chạy không cần Docker
 
 ```bash
 python -m pip install uv          # nếu máy chưa có uv (khi đó gõ `python -m uv` thay cho `uv`)
 uv sync                           # tạo .venv và cài thư viện
-uv run python -c "from huggingface_hub import snapshot_download as d; d('GreenNode/zalo-ai-legal-text-retrieval-vn', repo_type='dataset', local_dir='data/raw/greennode', revision='12d76d4d04b94ceada970fcfbe7fec20bfa97389')"
-echo 12d76d4d04b94ceada970fcfbe7fec20bfa97389 > data/raw/greennode/REVISION
+uv run python -m legal_rag.setup  # tải dữ liệu, tách từ, embed theo khoản (vài giờ, chạy một lần); thêm --model để tải Gemma
 uv run python -m legal_rag.data   # tạo data/processed/splits/ (đã cố định, chạy lại ra y hệt)
 uv run jupyter lab notebooks/     # notebook 00 tạo data/processed/*.parquet
 uv run pytest                     # kiểm tra các hàm metric
 uv run python -m legal_rag.experiment experiments/configs/E04.yaml   # chạy 1 thí nghiệm trên dev
+uv run python -m legal_rag.app    # API và trang hỏi đáp ở http://127.0.0.1:8000
+uv run python -m legal_rag.trace  # tổng hợp độ trễ, token, lỗi của các câu đã hỏi trong app
 ```
+
+Trang hỏi đáp cần lệnh `legal_rag.setup` chạy xong. Nút "Trả lời" cần thêm llama.cpp và Gemma 4 E4B (4,9 GB), đặt theo hướng dẫn
+ở đầu [local_llm.py](src/legal_rag/local_llm.py), và 5–6 GB RAM trống. Không cần API key. Nếu chưa có model, nút "Chỉ tìm điều luật" vẫn chạy.
+Câu đã hỏi một lần được lưu trong `data/processed/generation/` nên lần sau hiện ngay; máy mới chưa có file này thì câu mẫu cũng phải chờ model.
+App chỉ nghe ở 127.0.0.1 và chưa có đăng nhập, đừng mở ra mạng.
 
 ## Cấu trúc thư mục (dự kiến)
 
@@ -62,13 +79,17 @@ legal-rag/
 ├── notebooks/            # khám phá, phân tích lỗi
 ├── src/legal_rag/
 │   ├── data.py           # đọc corpus / queries / qrels
-│   ├── retrievers/       # bm25.py, dense.py, hybrid.py
+│   ├── retrievers/       # bm25.py, dense.py, qdrant.py, hybrid.py
 │   ├── rerank.py
 │   ├── chunking.py
 │   ├── generate.py       # LLM sinh câu trả lời
+│   ├── app.py            # API + trang hỏi đáp (giai đoạn 7)
+│   ├── setup.py          # chuẩn bị dữ liệu, embedding, model cho máy mới
+│   ├── trace.py          # ghi lại từng câu hỏi của app
+│   ├── static/           # trang HTML
 │   └── evaluate.py       # metric
 ├── experiments/          # cấu hình + kết quả từng lần chạy
-├── app/                  # API + UI (giai đoạn 7)
+├── compose.yaml, Dockerfile
 └── pyproject.toml
 ```
 

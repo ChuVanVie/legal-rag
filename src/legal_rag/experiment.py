@@ -44,7 +44,7 @@ class DenseConfig(BaseModel):
     model: str = "intfloat/multilingual-e5-small"
     mode: Literal["truncate", "windows"] = "truncate"
     max_len: int = 512
-    backend: Literal["numpy", "faiss"] = "numpy"
+    backend: Literal["numpy", "faiss", "qdrant"] = "numpy"  # qdrant: chỉ với chunk, server ở QDRANT_URL
     use_chunks: bool = True  # False: index cả điều dù thí nghiệm có mục `chunking`
 
 
@@ -124,6 +124,12 @@ def _build(r, corpus: dict[str, D.Article], ch: tuple[list, str] | None = None):
             stopword_df=r.stopword_df, strip_query=r.strip_query,
             chunks=ch[0] if ch else None, chunk_tag=ch[1] if ch else "",
         )
+    if r.type == "dense" and r.backend == "qdrant":
+        from legal_rag.retrievers.qdrant import QdrantRetriever
+
+        if not ch:
+            raise ValueError("backend qdrant chỉ hỗ trợ dense theo chunk")
+        return QdrantRetriever(corpus, r.model, chunk_tag=ch[1], max_len=r.max_len)
     if r.type == "dense":
         from legal_rag.retrievers.dense import DenseRetriever
 

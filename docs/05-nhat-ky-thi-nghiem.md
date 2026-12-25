@@ -56,7 +56,16 @@ Test có 788 câu.
 
 | ID | Ngày | Retrieval | Model sinh | k ngữ cảnh | Trích dẫn đúng | Bám nguồn (TB 0–2) | Đúng câu hỏi (TB 0–2) | Biết từ chối | Token vào/câu | Token ra/câu | Chi phí/câu | p50 s |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| | | | | | | | | | | | | |
+| G1 | 2026-12-23 | E37 | Gemma 4 E4B 4-bit, trên máy, không suy nghĩ, prompt v1 | 5 | 24/25 khi nguồn có đáp án; 24/30 tính chung | chưa chấm | chưa chấm | 7/15 | 4.023 | 189 | 0 đồng | 130 |
+| G2-v1 | 2026-12-23 | E37 | như G1, câu mới (`--skip 30`) | 5 | 17/19 khi nguồn có đáp án; 17/20 tính chung | chưa chấm | chưa chấm | **7/10** | 4.046 | 220 | 0 đồng | 133 |
+| G2-v2 | 2026-12-23 | E37 | prompt v2, 400 âm tiết mỗi điều, cùng các câu với G2-v1 | 5 | 17/19; 17/20 (2 câu hết token) | chưa chấm | chưa chấm | **1/10** | 2.610 | 550 | 0 đồng | 128 |
+| G3-v1 | 2026-12-23 | E37 | như G1, câu mới (`--skip 60`) | 5 | 16/18 khi nguồn có đáp án; 16/20 tính chung | chưa chấm | chưa chấm | 7/15 | 4.443 | 217 | 0 đồng | 129 |
+| **G3-v3** | 2026-12-23 | E37 | **prompt v3 (chọn)**, 400 âm tiết mỗi điều, cùng các câu với G3-v1 | 5 | 16/18; 16/20 | chờ chấm tay | chờ chấm tay | 7/15 | 2.855 | 523 | 0 đồng | 133 |
+| G4-k3 | 2026-12-24 | E37 | như G3-v3, cùng 20 câu thường | 3 | 17/17 khi nguồn có đáp án; 17/20 tính chung | chưa chấm | chưa chấm | chưa đo | 1.866 | 485 | 0 đồng | 101 |
+| G4-k10 | 2026-12-24 | E37 | như G3-v3, cùng 20 câu thường | 10 | 17/20; 17/20 | chưa chấm | chưa chấm | chưa đo | 5.288 | 591 | 0 đồng | 242 |
+| G5-đảo | 2026-12-24 | E37 | như G3-v3, cùng 20 câu thường, hạng 1 đứng cuối | 5 | 18/18 khi nguồn có đáp án; 18/20 tính chung | chưa chấm | chưa chấm | chưa đo | 2.855 | 470 | 0 đồng | 135 |
+| G6-xuôi | 2026-12-24 | E37 | như G3-v3, câu mới (`--skip 90`) | 5 | 16/18 khi nguồn có đáp án; 16/20 tính chung (1 câu hết token) | chưa chấm | chưa chấm | 8/15 | 2.553 | 577 | 0 đồng | 145 |
+| **G6-đảo** | 2026-12-24 | E37 | **cấu hình chọn: v3, k = 5, hạng 1 đứng cuối**, cùng các câu với G6-xuôi | 5 | 18/18; 18/20 | chưa chấm | chưa chấm | 7/15 | 2.553 | 532 | 0 đồng | 140 |
 
 ---
 
@@ -478,3 +487,203 @@ và các điều "Trách nhiệm của…" hoặc "Phạm vi điều chỉnh" gi
 - **Bỏ rerank bằng MiniLM:** trên nền E37 nó không giúp gì rõ ràng trên test (R@5 +0.5, MRR −0.9, đều không có ý nghĩa thống kê) mà mất 3,2 giây mỗi câu
   (p50; p95 10 giây, đo trên 20 câu). Một reranker mạnh hơn (E25, bge-reranker-v2-m3) vẫn có thể cho kết quả khác, chưa thử.
 - **Test chỉ chạy một lần** cho mỗi cấu hình, sau khi đã chốt trên train và dev.
+
+---
+
+## Giai đoạn 5 — Sinh câu trả lời
+
+### G1 — Gemma 4 E4B chạy trên máy, prompt v1
+- **Ngày:** 2026-12-22 đến 2026-12-23. 30 câu thường và 15 câu bị bỏ đáp án khỏi nguồn.
+- **Cấu hình:** ngữ cảnh là top 5 của E37, tối đa 1.200 âm tiết mỗi điều; Gemma 4 E4B 4-bit qua llama.cpp trên CPU i3-10100.
+- **Suy nghĩ trước khi trả lời:** trên 4 ca thử (k = 3), tắt suy nghĩ giảm từ 49–285 xuống 30–75 giây mỗi câu mà không thấy kém đi.
+  Mẫu quá nhỏ để kết luận.
+- **Kết quả tự động:** nguồn có đáp án ở 25/30 câu; model dẫn đúng điều luật ở 24/25, từ chối nhầm 1.
+  Nhóm bỏ đáp án: từ chối 7/15. Đọc 8 câu còn lại: khoảng 5 câu trả lời có cơ sở từ điều luật khác (qrels không ghi),
+  3 câu lạc đề và đáng lẽ phải từ chối.
+- **Đọc các câu có trả lời, đối chiếu nguồn ở những câu đáng ngờ** (Claude đọc, chưa có người chấm): dẫn đúng điều luật **không** đồng nghĩa với trả lời đúng.
+
+  | Lỗi | Câu | Mô tả |
+  |---|---|---|
+  | Sai số tiền | đèn chiếu sáng gần, xa | Dẫn khoản 3 Điều 5 NĐ 100/2019 nhưng ghi mức phạt của khoản 4 (1–2 triệu thay vì 800 nghìn–1 triệu). Cũng không nói rõ mức 100–200 nghìn chỉ áp dụng cho xe máy |
+  | Bỏ sót khoản cần nhất | người bị kiện khi sáp nhập địa giới | Đúng Điều 59 nhưng dùng khoản 3–4 (sáp nhập cơ quan), bỏ khoản 5 nói thẳng về địa giới hành chính |
+  | Trả lời dở dang | thiết bị đầu cuối | Kết thúc ở dấu hai chấm, không có nội dung |
+  | Kết luận ngược | sửa xe trên hè phố | Nói là được phép, trong khi điều luật nó dẫn phạt hành vi này |
+  | Ghi nhầm số điều | chương trình giáo dục | Ghi "Điều 2, Điều 3" (là số khoản) thay vì Điều 31 |
+  | Thiếu đáp án do tìm kiếm | anh chị em trong gia đình | Điều đúng (105) đứng hạng 8, ngoài top 5 |
+  | Quên ghi căn cứ trong câu trả lời | 3 câu | Danh sách trích dẫn vẫn đúng, chỉ thiếu trong phần chữ |
+
+- **Lỗi tìm kiếm đáng chú ý:** hai câu về phí Bảo tàng Dân tộc học có đáp án ở hạng 18 và 21, vì Điều 4 Thông tư 160/2016 không nhắc tên bảo tàng.
+  Tên đó chỉ có thể nằm ở tiêu đề văn bản, thứ mà corpus không có.
+- **Sửa bộ đánh giá:** nhóm từ chối giờ chỉ lấy câu có đáp án trong top k. Trước đó, câu mà tìm kiếm đã trượt bị tính ở cả hai nhóm.
+
+### G2 — Prompt v2: chép bằng chứng trước, ngữ cảnh gọn đến từng điểm
+- **Thay đổi:** (1) model chép nguyên văn đoạn luật rồi mới trả lời, code kiểm đoạn chép có thật trong nguồn;
+  (2) model chỉ ghi số nguồn, code tự điền tên văn bản và số điều; (3) điều dài chỉ giữ các điểm khớp câu hỏi, luôn kèm dòng
+  mức phạt của đúng khoản đó, tối đa 400 âm tiết mỗi điều.
+- **Thử trên 7 câu lỗi của G1:**
+
+  | Câu | G1 | (1)+(2) | (1)+(2)+(3) |
+  |---|---|---|---|
+  | Đèn chiếu sáng gần, xa | sai số tiền | đúng | đúng |
+  | Người bị kiện, địa giới | sót khoản 5 | đúng | đúng |
+  | Thiết bị đầu cuối | dở dang | đủ | đủ |
+  | Chương trình giáo dục | nhầm số điều | đúng | đúng |
+  | Sửa xe trên hè phố | kết luận ngược | nhầm khoản | đúng |
+  | Bộ phận giảm thanh xe máy | từ chối | sai mức phạt | đúng mức xe máy, nhưng ghi thêm mức của máy kéo cho xe máy |
+  | Dữ liệu thủy sản (bỏ đáp án) | lạc đề | lạc đề | lạc đề |
+
+- **Thời gian:** 7 câu này mất 100–244 giây với (3), so với 181–373 giây khi chưa có (3).
+- **So trên 20 câu thường và 10 câu bỏ đáp án, đều là câu mới:** v2 **không** tốt hơn v1.
+
+  | | v1 | v2 |
+  |---|---|---|
+  | Dẫn đúng điều luật | 17/20 | 17/20 |
+  | Không ra câu trả lời (hết 1.500 token) | 0 | 2 |
+  | Từ chối ở nhóm bỏ đáp án | 7/10 | 1/10 |
+  | Trả lời sai đối tượng hoặc lạc đề ở nhóm này (Claude đọc) | 3 | 7 |
+  | Trung vị thời gian mỗi câu | 133 giây | 128 giây |
+
+- **v2 mất khả năng từ chối.** Cả 6 câu lệch nhau ở nhóm bỏ đáp án đều nghiêng về v1 (kiểm định dấu, p = .03; mẫu nhỏ).
+  Các đoạn v2 chép ở nhóm này đều có thật trong nguồn nhưng nói về đối tượng khác: đèn báo hãm của ô tô cho xe máy, tố cáo cho khiếu nại,
+  người lái xe cho nhân viên phục vụ. Kiểm tra "có thật trong nguồn" không bắt được lỗi này. Phỏng đoán: đã chép được gì đó thì model
+  nghiêng về found = true. Chưa tách riêng được với ảnh hưởng của ngữ cảnh 400 âm tiết, vì hai thứ đổi cùng lúc.
+- **v2 tốt hơn ở câu có đáp án:** đúng ở giấy đăng ký hết hạn (v1 lấy mức của lỗi không mang giấy), nhân viên xe buýt (v1 từ chối nhầm)
+  và phụ cấp thu hút (v1 trả lời rỗng). Đổi lại thiếu một giấy tờ ở câu khoanh nợ thuế và hỏng 2 câu do chép quá dài.
+- **Sửa bộ đánh giá:** trước đây câu lỗi bị bỏ khỏi mẫu số, nên v2 trông như đạt 94% trích dẫn đúng. Giờ câu lỗi tính là sai (85%).
+- Thời gian một câu của v1 là 2.833 giây, chưa rõ nguyên nhân, có thể do máy bận hoặc ngủ. Trung vị không bị ảnh hưởng.
+- **Tiếp theo:** prompt v3 giữ bước chép bằng chứng, thêm bước đối chiếu đối tượng cho từng đoạn, để code quyết định từ chối.
+
+### G3 — Prompt v3: đối chiếu đối tượng, code quyết định từ chối
+- **Giả thuyết:** v2 trả lời lạc đề vì không có bước hỏi "đoạn này nói về ai". Bắt model ghi điều đó cho từng đoạn chép
+  sẽ khôi phục khả năng từ chối mà vẫn giữ phần v2 làm tốt.
+- **Thay đổi so với v2:** (1) mỗi đoạn chép kèm `applies_to` và `matches`; (2) tối đa 4 đoạn; (3) code từ chối khi không có đoạn nào
+  vừa khớp vừa có thật trong nguồn, hoặc khi model tự viết là không tìm thấy.
+- **Thử trên 17 câu khó của G2 (đã dùng để sửa, không phải bằng chứng):** 7/7 câu có đáp án đúng nội dung, không câu nào hết token.
+  Nhóm bỏ đáp án: model tự loại hết các đoạn ở 6/10 câu; thêm luật (3) là 8/10. Luật (3) được thêm sau khi đọc chính các câu này.
+  Chậm hơn: 84–237 giây mỗi câu.
+- **Quy tắc chọn, ghi trước khi chạy câu mới** (`--skip 60`, 20 câu thường và 15 câu bỏ đáp án, so với v1): chọn v3 nếu số câu dẫn đúng
+  không thấp hơn v1 quá 1 câu, số câu từ chối không thấp hơn v1, và đọc nội dung thấy ít câu sai hơn. Nếu không, giữ v1.
+- **Kết quả trên 35 câu mới:** số tự động hòa. Dẫn đúng 16/20 và từ chối 7/15 ở cả hai bản, không câu nào hết token.
+  Điều kiện 1 và 2 đạt, nên điều kiện 3 (đọc nội dung) quyết định.
+- **Đọc nội dung, đối chiếu nguồn** (Claude đọc, không giấu tên bản, chưa có người chấm):
+
+  | | v1 | v3 |
+  |---|---|---|
+  | Sai hoặc không trả lời được, nhóm thường | 2: biển quảng cáo (liệt kê mức phạt của biên giới và quảng cáo, thiếu mức đúng 10–15 triệu), bục bệ hè phố (5–7 thay vì 2–3 triệu) | 2: giảm thanh xe máy (từ chối nhầm), ngành nghề đào tạo (nói vòng, đáng lẽ từ chối) |
+  | Sai, rỗng hoặc lạc đề, nhóm bỏ đáp án | 4: đèn soi biển số (lấy mức của ô tô), giấy tình trạng hôn nhân (rỗng), khiếu nại thi hành án, đổ rác | 3: khiếu nại thi hành án, đổ rác, bục bệ hè phố (lấy bục quanh gốc cây, có ghi chú) |
+  | Trong đó, đưa mức phạt của hành vi hoặc đối tượng khác | 4 | 2 |
+  | Đúng nhưng thiếu, hoặc ghi sai số điều | 1: thai sản (ghi số khoản thành số điều) | 3: hôn nhân (sót trường hợp kết hôn chỉ cấp 1 bản), gói thầu 14 tỷ (nêu ngưỡng 10 tỷ, không kết luận), đổ rác (sót biện pháp khắc phục) |
+
+- **Chọn v3 theo quy tắc đã ghi** (5 câu sai so với 6). Chênh lệch này rất nhỏ, **không** chứng minh v3 đúng hơn v1. Lý do thực tế để
+  dùng v3: khi hỏng, nó hay từ chối hơn là đưa số tiền sai; mỗi câu có đoạn luật để người dùng kiểm tra; tên điều luật do code ghi.
+- **Giả thuyết chỉ đúng một phần:** v3 lấy lại khả năng từ chối mà v2 đánh mất, nhưng không từ chối tốt hơn v1. Mức 8/10 trên câu dùng để sửa
+  còn 7/15 trên câu mới. Một số câu trong nhóm này trả lời được từ điều luật khác (nghỉ thai sản, kinh phí huấn luyện PCCC), nên 15/15 không phải đích.
+- **Từ chối nhầm ở câu giảm thanh:** model chép "điểm đ" thành "điểm d" và gắn điểm đó vào cả hai mức phạt. Bước kiểm chép chặn đúng chỗ, giá phải trả là mất câu trả lời.
+- **Sửa:** phiếu chấm và giám khảo giờ hiển thị nguồn đúng như model đã đọc. v3 là mặc định của `eval_generation`.
+- **Tiếp theo:** chấm tay câu trả lời của v3; k = 3 và 10 ở mục G4.
+
+### G4 — Đưa mấy điều luật vào ngữ cảnh: k = 3, 5, 10
+- **Câu hỏi:** ít nguồn hơn có nhanh hơn mà vẫn đúng không; nhiều nguồn hơn có cứu được câu mà đáp án nằm ngoài top 5 không.
+- **Cách làm:** prompt v3, cùng 20 câu thường của G3. Không đo khả năng từ chối ở k = 3 và 10. Không ghi trước quy tắc chọn.
+
+  | | k = 3 | k = 5 | k = 10 |
+  |---|---|---|---|
+  | Có ít nhất một đáp án trong nguồn, cả tập dev (482 câu) | 86,9% | 90,5% | 95,0% |
+  | Có đáp án trong nguồn, 20 câu này | 17 | 18 | 20 |
+  | Dẫn đúng điều luật theo nhãn | 17/20 | 16/20 | 17/20 |
+  | Trả lời đúng nội dung (Claude đọc, không giấu tên bản) | 18/20 | 17/20 | 18/20 |
+  | Token vào / ra mỗi câu | 1.866 / 485 | 2.855 / 523 | 5.288 / 591 |
+  | Giây mỗi câu, p50 / p95 | 101 / 180 | 133 / 327 | 242 / 359 |
+
+- **Các câu khác nhau giữa ba mức:**
+  - Ngành nghề đào tạo (đáp án hạng 7): chỉ k = 10 đúng. k = 3 còn liệt kê tên khóa học như thể là ngành nghề.
+  - Lấn đất từ 2010 (đáp án hạng 10): cả ba đều không trả lời được. k = 10 có đáp án trong nguồn mà vẫn nói không tìm thấy.
+  - Giảm thanh xe máy (đáp án hạng 1): k = 3 đúng, k = 5 và 10 từ chối nhầm.
+  - Kiểm định xe cơ giới: k = 10 trả lời đúng nhưng kéo thêm mức 40–50 triệu của kiểm định an toàn lao động (có ghi chú là loại khác).
+  - Nghỉ thai sản: cả ba trả lời đúng bằng điều luật khác với nhãn, nên bị tính là dẫn sai.
+- **Kết luận:** 20 câu không phân biệt được ba mức. Căn cứ để chọn là độ phủ trên cả tập dev và thời gian. **Giữ k = 5:** so với k = 3, thêm
+  3,5 điểm độ phủ, chậm hơn khoảng 30 giây. k = 10 thêm 4,6 điểm nữa nhưng chậm gần gấp đôi, và model nhỏ chỉ dùng được đáp án ở 1 trong 2 câu có đáp án ngoài top 5.
+- **Thời gian đi đâu** (log llama-server của lần chạy k = 10, i3-10100, chỉ dùng CPU): đọc khoảng 39 token/giây, viết khoảng 5 token/giây.
+  Mỗi câu đọc trung bình 127 giây và viết 119 giây. Muốn nhanh hơn, ngoài giảm ngữ cảnh còn phải giảm phần model viết ra; ở k = 3 và 5 phần viết còn chiếm tỉ lệ lớn hơn.
+  Retrieval chỉ mất 0,05 giây. Thời gian dao động nhiều vì máy vẫn được dùng việc khác.
+
+### G5 — Thứ tự nguồn: hạng 1 đứng đầu hay đứng cuối
+- **Giả thuyết:** model nhỏ có thể dùng tốt hơn điều luật nằm sát câu hỏi, tức là đảo để hạng 1 đứng cuối.
+- **Cách làm:** k = 5, prompt v3, cùng 20 câu, `--order reverse`. Các điều luật giống hệt G3-v3, chỉ khác thứ tự.
+- **Quy tắc, ghi trước khi chạy:** đổi sang thứ tự đảo chỉ khi số câu đúng nội dung tăng từ 2 câu trở lên (17 lên ít nhất 19) và số câu dẫn đúng không giảm. Nếu không, giữ thứ tự hiện tại.
+- **Kết quả:** dẫn đúng 16 lên 18/20, đúng nội dung 17 lên 18/20 (Claude đọc, không giấu tên bản), thời gian p50 không đổi (133 và 135 giây).
+  - Tốt hơn: giảm thanh xe máy hết bị từ chối nhầm; gói thầu 14 tỷ kết luận thẳng là "không"; hôn nhân nêu đủ trường hợp kết hôn chỉ cấp 1 bản;
+    ngành nghề đào tạo (nguồn không có đáp án) từ chối thay vì nói vòng; nghỉ thai sản dẫn cả điều luật theo nhãn.
+  - Không câu nào kém đi về nội dung. Đổ rác vẫn sót biện pháp khắc phục.
+- **Theo quy tắc thì chưa đổi** (cần 19, được 18). Quy tắc đặt dở: chỉ 18/20 câu có đáp án trong nguồn nên 18 gần như là trần.
+  Không sửa quy tắc sau khi thấy kết quả; kiểm lại trên câu mới ở G6.
+
+### G6 — Kiểm lại thứ tự nguồn trên câu mới
+- **Cách làm:** `--skip 90`, 20 câu thường và 15 câu bỏ đáp án, chưa dùng lần nào; k = 5, prompt v3; chạy cả hai thứ tự. Đọc nội dung khi đã trộn và giấu tên hai bản.
+- **Ca hỏng** là: nguồn có đáp án mà trả lời sai hoặc từ chối nhầm; hoặc nguồn không có đáp án theo nhãn mà trả lời sai, rỗng hay lạc đề
+  (trả lời đúng bằng điều luật khác thì không tính là hỏng). Thiếu ý được ghi riêng, không tính là hỏng.
+- **Quy tắc, ghi trước khi chạy:** đổi sang thứ tự đảo nếu số ca hỏng trên 35 câu ít hơn, số câu dẫn đúng không giảm, và số câu từ chối ở nhóm bỏ đáp án
+  không giảm quá 1. Nếu không, giữ thứ tự hiện tại.
+- **Kết quả** (Claude đọc và lưu điểm trước khi mở khóa tên bản, chưa có người chấm):
+
+  | | xuôi | đảo |
+  |---|---|---|
+  | Ca hỏng trên 35 câu | 6 | 5 |
+  | – nguồn có đáp án (18 câu) | 2: công chứng viên (từ chối nhầm), quân nhân dự bị (hết token) | 0 |
+  | – nguồn không có đáp án (17 câu) | 4 | 5 |
+  | Dẫn đúng | 16/20 | 18/20 |
+  | Từ chối ở nhóm bỏ đáp án | 8/15 | 7/15 |
+
+- **Chọn thứ tự đảo theo quy tắc đã ghi:** ít ca hỏng hơn, dẫn đúng không giảm, từ chối giảm 1. Đây là chênh lệch nhỏ, **không** phải bằng chứng chắc chắn.
+  Hai câu lửng lơ (quân nhân dự bị, mỗi bản một câu, lẫn chế độ của người đang đào tạo sĩ quan) không tính là hỏng; nếu tính thì là 7 so với 6, kết luận không đổi.
+- **Được và mất:** gộp G5 và G6, khi nguồn có đáp án, thứ tự đảo dẫn đúng 36/36, thứ tự xuôi 32/36 (khác nhau ở 4 câu, sign test p = .13).
+  Khi nguồn không có đáp án thì đảo không giúp gì, có thể hơi kém.
+- `eval_generation` mặc định dùng thứ tự đảo; muốn chạy như cũ thì thêm `--order rank`.
+
+### Tổng kết giai đoạn 5 (M3, bản nháp: còn chờ chấm tay)
+**Cấu hình:** E37, k = 5, prompt v3, hạng 1 đứng cuối, Gemma 4 E4B 4-bit chạy bằng CPU. Số liệu trên 55 ca của G5 và G6 (40 câu thường, 15 câu bỏ đáp án).
+G5 đã được dùng để đề xuất thứ tự đảo nên số của nó hơi lạc quan; G6 là câu mới.
+
+- **Hệ thống có bịa không?** Trong 55 ca này không thấy bịa điều luật hay số tiền: tên điều luật do code ghi, không có số nguồn nào không tồn tại. 107/115 đoạn chép khớp
+  từng chữ; các đoạn còn lại chủ yếu bị trượt vì model ghép tên điều với một khoản ở xa.
+- **Lỗi thật là lấy luật có thật nhưng không trả lời đúng điều được hỏi:**
+
+  | | Số ca | Dùng được | Từ chối | Hỏng |
+  |---|---|---|---|---|
+  | Nguồn có đáp án | 36 | 36 | 0 | 0 |
+  | Nguồn không có đáp án theo nhãn | 19 | 5 (đúng nhờ điều luật khác) | 9 | **5** |
+
+  Năm ca hỏng: giấy bảo vệ đặc biệt (hỏi định nghĩa, trả lời hình thức), kiểm định nước thải (hỏi điều kiện phòng, trả lời trách nhiệm cán bộ), chốt gác đường sắt
+  (tự dựng định nghĩa từ điều khác), máy tuốt lúa (hỏi mức phạt, trả lời miễn phí đường bộ), nhân viên xe buýt (lấy mức phạt của người lái).
+- **Thêm một kiểu hỏng gặp khi thử app (2026-12-25, một câu, ngoài 55 ca trên):** hỏi "Người lao động được nghỉ phép năm bao nhiêu ngày?", model lấy Điều 23
+  Nghị định 27/2014/NĐ-CP và ghi là cho "người lao động chung". Nghị định này chỉ áp dụng cho người giúp việc gia đình (Điều 1, Điều 2), nhưng bản thân Điều 23
+  không nhắc tới điều đó và kho dữ liệu không có tên văn bản, nên model không có cách nào biết. Hướng thử: đưa kèm "Phạm vi điều chỉnh" và "Đối tượng áp dụng"
+  của văn bản vào ngữ cảnh, đo trên dev trước khi dùng.
+- **Hệ quả:** phần dễ hỏng nhất là khi retrieval trượt. Trên dev, 9,5% câu không có đáp án nào trong top 5. Muốn giảm lỗi thì ưu tiên retrieval và bước từ chối, không phải cách viết câu trả lời.
+- **Chi phí và độ trễ:** 0 đồng tiền API; 5–6 GB RAM. Mỗi câu p50 143 giây, p95 239 giây, đọc 2.728 và viết 500 token. Retrieval 0,05 giây. Chậm như vậy thì chưa dùng làm sản phẩm được.
+- **Giới hạn:** nội dung do Claude đọc, một lần, ít câu, chưa có người chấm. Nhóm bỏ đáp án là tình huống nhân tạo. "Dùng được" vẫn gồm vài câu thiếu ý (ví dụ thiếu biện pháp khắc phục hậu quả).
+- **Còn lại:** người chấm 19 câu trong `cham_tay.csv` để kiểm cách đọc của Claude, rồi chốt M3. Kế hoạch ban đầu là 30 câu và LLM-as-judge; không có API key nên chưa có giám khảo LLM.
+
+## Giai đoạn 7 — Triển khai
+
+### Q1 — Chuyển vector sang Qdrant
+- **Câu hỏi:** đổi chỗ chứa vector có làm đổi kết quả không? Chỉ so phần dense của E37 (213.926 vector, top 100 điều), 482 câu dev, cùng vector câu hỏi.
+
+  | | R@5 | MRR@10 | Trùng top 100 với numpy | Cùng top 5 | p50 | p95 |
+  |---|---|---|---|---|---|---|
+  | numpy (trong RAM) | .890 | .767 | — | — | 16 ms | 21 ms |
+  | Qdrant, vét cạn | .890 | .767 | 100% | 482/482 | 34 ms | 62 ms |
+  | Qdrant, HNSW mặc định | .888 | .766 | 96% | 473/482 | 11 ms | 32 ms |
+
+- **Chọn vét cạn:** giữ nguyên kết quả đã đo, thêm chưa tới 20 ms trong khi model sinh mất vài phút. HNSW chỉ đáng dùng khi kho lớn hơn nhiều.
+- **Được gì:** ở quy mô này Qdrant không nhanh hơn và cũng không tìm đúng hơn numpy. Cái được là app không phải giữ 330 MB vector, và sau này lọc hay thêm văn bản
+  không phải dựng lại cả mảng.
+- Độ trễ đo trên Docker Desktop (WSL2), chưa tính thời gian embed câu hỏi. Nạp 213.926 vector mất 73 giây từ Windows, 37 giây từ container.
+
+### Q2 — Chạy cả hệ thống bằng Docker Compose
+- Trên i3-10100, dữ liệu đã có sẵn: `docker compose up` tới lúc app trả lời mất gần 3 phút. RAM: model 5,4 GB, app 2,4 GB, Qdrant 0,4 GB.
+- Một câu mới mất 146 giây (đọc 95, viết 50; 5,1 token/giây), ngang với chạy ngoài Docker.
+- Đã kiểm trong container trống: tải dữ liệu ra file giống từng byte, chia ra đúng 213.926 khoản; embed thử 61 khoản khớp vector đã lưu.
+  **Chưa** chạy trọn lần đầu vài giờ trên một máy khác.
+- Câu mới đó ("Ô tô vượt đèn đỏ bị phạt bao nhiêu tiền?") chỉ được trả lời cho đường ngang, cầu chung (Điều 47), bỏ sót đèn tín hiệu ở ngã tư (Điều 5, hạng 4 trong nguồn).
+  Cùng nhóm lỗi "luật có thật nhưng lệch điều được hỏi" ở M3.
