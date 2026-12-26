@@ -8,7 +8,7 @@
     GET  /examples           câu mẫu, và câu nào đã có sẵn trong cache nên trả lời ngay
     GET  /health
 
-Dùng đúng cấu hình đã chốt: retrieval E37, prompt v3, k = 5, điều luật hạng 1 đứng cuối (docs/05 mục G6).
+Dùng đúng cấu hình đã chốt: retrieval E39 (E37 nếu máy chưa có model fine-tune), prompt v3, k = 5, điều luật hạng 1 đứng cuối (docs/05 mục G6).
 Model sinh (5-6 GB RAM) chỉ được bật khi có câu hỏi đầu tiên chưa nằm trong cache và tắt cùng với app.
 Chỉ nghe ở 127.0.0.1: chưa có đăng nhập hay giới hạn tần suất, không mở ra mạng.
 """
@@ -35,13 +35,22 @@ from legal_rag import trace
 from legal_rag.chunking import doc_label
 from legal_rag.generate import SYSTEM_V3, AnswerV3, CachedClient, build_prompt, fit_diem, generate_v3
 from legal_rag.local_llm import LocalAPI
+from legal_rag.retrievers.dense import MODELS_DIR
 from legal_rag.scope import doc_scopes
 
-RETRIEVAL = D.ROOT / "experiments" / "configs" / "E37.yaml"
+
+def pick_retrieval(models_dir: Path = MODELS_DIR) -> tuple[Path, float]:
+    """(config, ngưỡng cảnh báo). Model fine-tune không nằm trong git, máy chưa có thì dùng E37 với e5 gốc.
+
+    Điểm hạng 1 dưới ngưỡng thì dễ tìm trượt. Mỗi ngưỡng gắn với đúng một cấu hình, đổi retrieval thì phải chọn lại
+    (docs/05 mục G8 và E39). Trên dev, câu bị cờ trượt 25% với E39 và 32% với E37; câu không bị cờ là 3% và 5%.
+    """
+    tuned = (models_dir / "e5-small-ft-ep2" / "model.safetensors").exists()
+    return D.ROOT / "experiments" / "configs" / ("E39.yaml" if tuned else "E37.yaml"), 3.30 if tuned else 3.25
+
+
+RETRIEVAL, UNSURE_BELOW = pick_retrieval()
 MODEL, K, MAX_WORDS = "gemma-4-e4b-q4", 5, 400  # MAX_WORDS và prompt v3: xem PROMPTS trong generate.py
-# Điểm hạng 1 dưới mức này thì dễ tìm trượt: trên dev, 32% câu bị cờ không có đáp án trong top 5, câu không bị cờ là 5%.
-# Chọn trên train cho riêng E37 (docs/05 mục G8); đổi retrieval thì phải chọn lại.
-UNSURE_BELOW = 3.25
 STATIC = Path(__file__).parent / "static"
 EXAMPLES = [
     "Xe máy không đội mũ bảo hiểm bị phạt bao nhiêu?",

@@ -1,6 +1,6 @@
 # 07. Tổng kết
 
-Viết ngày 2026-12-25, sau giai đoạn 7. Giai đoạn 5 còn chờ người chấm tay 19 câu, giai đoạn 6 mới làm hai phần: hiện đối tượng áp dụng (G7) và cảnh báo khi có thể đã tìm trượt (G8).
+Viết ngày 2026-12-25, sau giai đoạn 7. Giai đoạn 5 còn chờ người chấm tay 19 câu, giai đoạn 6 đã làm ba phần: hiện đối tượng áp dụng (G7), cảnh báo khi có thể đã tìm trượt (G8) và fine-tune embedding (E39).
 Chi tiết từng thí nghiệm nằm ở [05-nhat-ky-thi-nghiem.md](05-nhat-ky-thi-nghiem.md).
 
 ## Kết quả
@@ -12,9 +12,11 @@ Tìm đúng điều luật, đo trên 788 câu test. Mỗi cấu hình chỉ ch�
 | Từ khóa | BM25 + tách từ pyvi (E04) | .789 | .621 | khoảng 1 ms |
 | Thêm nghĩa | Hybrid BM25 + e5-small (E24) | .891 | .721 | 28 ms |
 | Thêm rerank | E24 + MiniLM, top 10 (E27) | .911 | .753 | 2,5 giây |
-| **Chia theo khoản, bỏ rerank** | **E37, đang dùng** | **.918** | **.769** | **41 ms** |
+| **Chia theo khoản, bỏ rerank** | **E37** | **.918** | **.769** | **41 ms** |
 
-Trả lời bằng Gemma 4 E4B 4-bit trên CPU, 55 ca trên dev (Claude đọc, chưa có người chấm):
+App hiện dùng **E39**: E37 với e5-small đã fine-tune trên train. Trên dev, R@5 tăng từ .902 lên .925 (p = .049) và MRR@10 từ .802 lên .828. Chưa chạy test cho cấu hình này.
+
+Trả lời bằng Gemma 4 E4B 4-bit trên CPU, 55 ca trên dev, đo khi còn dùng E37 (Claude đọc, chưa có người chấm):
 
 - Khi 5 điều tìm được có đáp án: 36/36 câu trả lời dùng được.
 - Khi không có đáp án: 9/19 từ chối, 5/19 vẫn đúng nhờ điều luật khác, **5/19 hỏng**.
@@ -32,8 +34,8 @@ Trả lời bằng Gemma 4 E4B 4-bit trên CPU, 55 ca trên dev (Claude đọc, 
    vừa đúng đối tượng hay không. Tốt hơn, nhưng vẫn chưa đủ.
 6. **Ghi quy tắc chọn trước khi chạy.** Ở G5, kết quả đẹp nhưng chưa đạt mức đã ghi, nên phải thử lại trên câu mới (G6) thay vì sửa mức.
 7. **Công cụ lớn hơn không tự làm kết quả tốt hơn.** Với 213.926 vector, Qdrant vét cạn cho đúng kết quả của numpy và chậm hơn khoảng 20 ms. Lý do dùng nó là vận hành, không phải chất lượng.
-
 8. **Điều gì code làm chắc được thì đừng nhờ model.** Đưa đối tượng áp dụng của văn bản vào prompt lúc có tác dụng lúc không; để app tự in ra cạnh câu trả lời thì luôn đúng với nguồn (G7).
+9. **Fine-tune model nhỏ không cần GPU.** 1.685 cặp câu hỏi – điều luật, học 42 phút trên CPU, số câu dev tìm trượt giảm từ 46 xuống 34. Tốn nhất là embed lại cả kho, khoảng 3 giờ (E39).
 
 ## Mốc M4
 
@@ -49,6 +51,6 @@ Trả lời bằng Gemma 4 E4B 4-bit trên CPU, 55 ca trên dev (Claude đọc, 
 
 ## Nên làm tiếp
 
-1. **Giảm số câu tìm trượt:** 9,5% câu dev không có đáp án nào trong top 5, và đó là nơi câu trả lời hỏng. App đã cảnh báo được hơn một nửa số câu này (G8),
-   nhưng chưa tìm đúng thêm. Hướng thử: fine-tune embedding trên Colab.
+1. **Giảm tiếp số câu tìm trượt:** còn 7% câu dev (34/482) không có đáp án nào trong top 5, và đó là nơi câu trả lời hỏng. App cảnh báo được 23 trong 34 câu này.
+   Trước đó nên chạy test một lần cho E39 để có số so được với bảng trên.
 2. **Model nhanh hơn:** GPU hoặc API. Tốc độ hiện tại chỉ hợp để trình diễn với câu đã chạy trước.

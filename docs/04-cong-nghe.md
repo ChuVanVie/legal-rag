@@ -140,7 +140,7 @@ một bài học hay.
 | Embed 61.000 điều luật bằng e5-small | **Đo thật: khoảng 1 giờ 40 phút** (512 token đầu mỗi điều), cộng 40 phút cho 19.500 cửa sổ phụ | Vài phút |
 | Embed bằng bge-m3 hoặc e5-large | Có thể vài giờ | Khoảng chục phút đến vài chục phút |
 | Rerank 100 ứng viên mỗi câu hỏi | Chậm (vài giây mỗi câu) | Nhanh |
-| Fine-tune embedding | Không nên | Nên |
+| Fine-tune embedding | **Đo thật với e5-small: 42 phút** cho 3 lượt, 1.685 cặp; model lớn hơn thì không nên | Nên |
 
 Các con số chỉ là ước lượng, cần đo thật trên máy của bạn ở giai đoạn 2 và ghi vào nhật ký.
 

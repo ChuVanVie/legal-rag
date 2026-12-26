@@ -34,6 +34,7 @@ Dev có 482 câu. Mọi thí nghiệm dùng corpus đã bỏ alias (60.935 đi�
 | **E36** | 2026-12-22 | 4 | **Hybrid 0.5/0.5, BM25 và dense đều theo khoản** | .712 | **.900** | .941 | .975 | .803 | .835 | 46 | E34 | +1.9 | ✓ p=.033 |
 | **E37** | 2026-12-22 | 4 | **E36 với trọng số BM25/dense 0.4/0.6 (dò trên train)** | .705 | **.902** | .947 | .975 | .802 | .835 | 51 | E36 | +0.1 | ✗ p=1.0 |
 | E38 | 2026-12-22 | 4 | E37 + rerank top 10 (cách chấm như E27) | .715 | .915 | .947 | .975 | .807 | .838 | 3.843 | E37 | +1.3 | ✗ p=.25 |
+| **E39** | 2026-12-25 | 6 | **E37 với e5-small fine-tune trên train (2 lượt)** | .737 | **.925** | .955 | .986 | .828 | .857 | 49 | E37 | +2.4 | ✓ p=.049 |
 
 \* Hybrid chạy thử sớm ở giai đoạn 2 vì code đã sẵn. Giai đoạn 3 sẽ dò trọng số và đo đầy đủ.
 Độ trễ của dense đo từng câu một (encode câu hỏi cộng tìm kiếm) trên CPU. Số p50 của E22 (41 ms) bị nhiễu do máy bận nên ghi ≈30.
@@ -757,3 +758,19 @@ G5 đã được dùng để đề xuất thứ tự đảo nên số của nó 
   | lượt 3 | .708 | **.907** | .939 | .797 |
 
   Lượt 2 hơn e5 gốc ở R@5 (p = .04) và MRR@10 (p < .001). Lượt 2 và 3 không khác nhau rõ (p = .25 và .14); chọn lượt 2 theo quy tắc MRR@10 đã ghi. Đủ điều kiện embed lại toàn bộ.
+- **Bước 2, dev với đủ 60.935 điều** (chạy một lần):
+
+  | | R@1 | R@5 | R@10 | MRR@10 | Không có đáp án nào trong top 5 |
+  |---|---|---|---|---|---|
+  | E37 | .705 | .902 | .947 | .802 | 46/482 |
+  | **E39** | .737 | **.925** | .955 | **.828** | **34/482** |
+
+  R@5 tăng 2,4 điểm, thắng 22 câu, thua 10 câu, p = .049. Con số này sát mức .05 nên đã tính lại với 400.000 lần hoán đổi: p = .042, khoảng tin cậy 95% từ +0,3 đến +4,7 điểm.
+  MRR@10 tăng có ý nghĩa (p = .013), R@1 thì chưa (p = .07).
+- **Kết luận:** đạt quy tắc đã ghi, app chuyển sang E39. Hướng cải thiện khá chắc, độ lớn thì chưa: có thể chỉ hơn một chút.
+- **Phần tăng ở hybrid nhỏ hơn ở dense riêng**, đúng như dự đoán: BM25 đã cứu sẵn nhiều câu mà dense gốc bỏ lỡ, và bước sàng dùng kho thu nhỏ có lợi cho model mới.
+- **Ngưỡng cảnh báo (G8) chọn lại:** điểm trên các câu đã học không dùng được nữa, nên lấy mức gắn cờ 20% trên 289 câu kiểm tra, ra **3,30**. Trên dev: gắn cờ 19,1%, bắt 23/34 câu trượt;
+  25% câu bị cờ trượt thật, câu không bị cờ là 2,8%.
+- **Chưa làm:** chưa chạy test cho E39, nên số test trong tổng kết vẫn là của E37. Chưa dò lại trọng số BM25/dense. Các số đo câu trả lời ở M3 cũng đo với E37.
+- **Chi phí:** học 42 phút, embed lại khoảng 3 giờ, đều bằng CPU. Model (449 MB) và embedding không nằm trong git; máy chưa có thì app tự dùng E37.
+  Tạo lại trên máy khác, sau khi `legal_rag.setup` đã chạy xong: `python -m legal_rag.finetune pairs`, rồi `train --epochs 3`, rồi chạy lại `legal_rag.setup`.
