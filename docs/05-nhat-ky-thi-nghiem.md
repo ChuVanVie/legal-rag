@@ -774,3 +774,10 @@ G5 đã được dùng để đề xuất thứ tự đảo nên số của nó 
 - **Chưa làm:** chưa chạy test cho E39, nên số test trong tổng kết vẫn là của E37. Chưa dò lại trọng số BM25/dense. Các số đo câu trả lời ở M3 cũng đo với E37.
 - **Chi phí:** học 42 phút, embed lại khoảng 3 giờ, đều bằng CPU. Model (449 MB) và embedding không nằm trong git; máy chưa có thì app tự dùng E37.
   Tạo lại trên máy khác, sau khi `legal_rag.setup` đã chạy xong: `python -m legal_rag.finetune pairs`, rồi `train --epochs 3`, rồi chạy lại `legal_rag.setup`.
+
+### G9 — Tìm tốt hơn thì có trả lời tốt hơn không?
+- **Vì sao phải hỏi:** sau khi app chuyển sang E39, câu mẫu "Đặt máy tuốt lúa trên đường bộ bị phạt bao nhiêu?" bị từ chối, dù Điều 12 vẫn đứng hạng 1. Model chép tiêu đề của 4 nguồn không liên quan
+  (`matches = false`), chạm giới hạn 4 đoạn chép trước khi tới Điều 12 ở cuối. Với E37 câu này trả lời đúng. E39 đổi danh sách 5 điều ở 416/482 câu dev, nên R@5 cao hơn chưa đủ để kết luận.
+- **Cách làm:** cùng 30 câu dev chưa dùng (`--skip 130 --n 30 --refusal 0`), cùng model, prompt và k, chỉ đổi retrieval E37 / E39. Trộn hai bản rồi đọc không biết bản nào là của cấu hình nào,
+  đánh dấu câu trả lời dùng được hay hỏng theo định nghĩa ở G6; từ chối khi nguồn có đáp án là hỏng.
+- **Quy tắc, ghi trước khi chạy:** E39 có số câu dùng được không thấp hơn E37 thì giữ E39. Thấp hơn thì app quay lại E37 cho tới khi sửa được bước đọc. 30 câu chỉ đủ phát hiện chênh lệch lớn.
