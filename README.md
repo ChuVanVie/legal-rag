@@ -36,8 +36,8 @@ Thứ tự đọc gợi ý: 01 → 02 → 03 → 04, còn 05 và 06 dùng để 
 - [x] Giai đoạn 2 — Dense retrieval (dev R@5: e5-small .839 so với BM25 .814; hybrid thử trước .860)
 - [x] Giai đoạn 3 — Hybrid + Rerank (test R@5: hybrid .891, thêm rerank .911, so với BM25 .789)
 - [x] Giai đoạn 4 — Chunking (test R@5: hybrid theo khoản .918 ở 41 ms, không cần rerank)
-- [ ] Giai đoạn 5 — Sinh câu trả lời (gần xong: đã chốt cấu hình, còn chờ người chấm tay)
-- [ ] Giai đoạn 6 — Kỹ thuật nâng cao (đã làm: hiện văn bản áp dụng cho ai, G7; cảnh báo khi có thể đã tìm trượt, G8; fine-tune embedding bằng CPU, dev R@5 .902 → .925, E39)
+- [x] Giai đoạn 5 — Sinh câu trả lời (Gemma 4 chạy trên máy; nội dung do Claude chấm, chưa có người kiểm lại)
+- [x] Giai đoạn 6 — Kỹ thuật nâng cao (hiện văn bản áp dụng cho ai, G7; cảnh báo khi có thể đã tìm trượt, G8; fine-tune embedding bằng CPU, test R@5 .918 → .926, MRR@10 .769 → .801, E39)
 - [x] Giai đoạn 7 — Triển khai (API, trang hỏi đáp, Qdrant, Docker Compose, ghi lại từng câu hỏi; [tổng kết](docs/07-tong-ket.md); chưa thử trọn từ đầu trên máy khác)
 
 ## Chạy bằng Docker
