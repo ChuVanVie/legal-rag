@@ -38,6 +38,7 @@ from legal_rag.generate import SYSTEM_V3, AnswerV3, CachedClient, build_prompt, 
 from legal_rag.local_llm import LocalAPI
 from legal_rag.retrievers.dense import MODELS_DIR
 from legal_rag.scope import doc_scopes
+from legal_rag.subject import other_subject
 
 
 def pick_retrieval(models_dir: Path = MODELS_DIR) -> tuple[Path, float]:
@@ -128,9 +129,14 @@ class Assistant:
         return {"id": a.id, "document": doc_label(a.doc_id), "title": a.title, "text": a.text,
                 "scope": self.scopes.get(a.doc_id, {})}
 
+    def _hits(self, query: str, k: int) -> list[tuple[str, float]]:
+        """k điều hạng cao nhất, sau khi bỏ các điều ghi rõ là dành cho loại xe khác."""
+        hits = self.retriever.search(expand(query), k + 20)
+        return ([h for h in hits if not other_subject(query, self.corpus[h[0]].title)] or hits)[:k]
+
     def search(self, query: str, k: int) -> dict:
         t0 = time.perf_counter()
-        hits = self.retriever.search(expand(query), k)
+        hits = self._hits(query, k)
         return {"seconds": round(time.perf_counter() - t0, 3), "unsure": not hits or hits[0][1] < UNSURE_BELOW,
                 "results": [self._article(d) | {"rank": i, "score": round(float(s), 4)} for i, (d, s) in enumerate(hits, 1)]}
 
@@ -139,7 +145,7 @@ class Assistant:
         return self.client.key(SYSTEM_V3, prompt, AnswerV3) in self.client.cache
 
     def examples(self) -> list[dict]:
-        ctx = lambda q: [d for d, _ in self.retriever.search(expand(q), K)][::-1]  # noqa: E731
+        ctx = lambda q: [d for d, _ in self._hits(q, K)][::-1]  # noqa: E731
         return [{"question": q, "ready": self._cached(q, ctx(q))} for q in EXAMPLES]
 
     def progress(self) -> dict:

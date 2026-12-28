@@ -859,3 +859,15 @@ G5 đã được dùng để đề xuất thứ tự đảo nên số của nó 
   "Uống rượu bia lái xe máy" tìm đúng Điều 6 ở hạng 1 nhưng **vẫn bị từ chối**: model chép đủ 4 đoạn của điều về xe đạp rồi dừng. Đây là lỗi bước đọc như câu máy tuốt lúa ở G9, chưa sửa.
 - **Giới hạn:** bảng và cả hai bộ câu hỏi do cùng một người viết (Claude), nên số trên lạc quan. Cách nói ngoài bảng không được giúp, ví dụ "vừa lái ô tô vừa nghe điện thoại" vẫn đứng hạng 9.
   Ngưỡng cảnh báo giữ nguyên: ở bộ giữ kín không câu nào trượt mà thiếu cảnh báo, nhưng 12/22 câu bị cảnh báo dù phần lớn đã tìm đúng.
+
+### G12 — Bỏ điều luật dành cho loại xe khác
+- **Vì sao:** ở G11, "uống rượu bia lái xe máy" bị từ chối vì model chép 4 đoạn từ điều về xe đạp. Nghị định xử phạt có các điều gần như giống nhau cho ô tô, xe máy, xe đạp.
+- **Cách làm:** (`src/legal_rag/subject.py`) khi câu hỏi và tiêu đề điều xử phạt đều nêu loại xe mà không có loại nào chung thì bỏ điều đó, lấy điều hạng sau thế vào. Câu không nêu loại xe thì giữ hết.
+- **Kết quả tìm kiếm:** chỉ tính những câu có top 5 thay đổi.
+
+  | | Số câu đổi | R@5 | MRR@10 |
+  |---|---|---|---|
+  | Dev | 44/482 | 1.0, giữ nguyên | .881 lên **.955** |
+  | Train | 9/1.926 | .889, giữ nguyên | .759 lên .815 |
+
+  Không câu nào trên dev và train bị bỏ mất đáp án. Bộ đời thường giữ kín ở G11: R@1 từ 14 lên 16/22, R@5 giữ 21/22 (bộ này đã xem ở G11 nên không còn độc lập). Không chạy test.
