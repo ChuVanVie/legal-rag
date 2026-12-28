@@ -416,7 +416,7 @@ def parse_replaces(spec: str) -> list[str]:
 def _expire(text: str, khoan: str, diem: str | None) -> str | None:
     """Thay khoản (hoặc điểm) bằng một dòng báo hết hiệu lực, giữ số thứ tự để các khoản sau vẫn tách đúng. None nếu không có."""
     lead, khoans = parse(text)
-    k = next((k for k in khoans if k.number == int(khoan)), None)
+    k = next((k for k in khoans if str(k.number) == khoan), None)
     if k is None:
         return None
     if diem is None:
@@ -451,6 +451,220 @@ def apply_replaces(corpus: dict[str, D.Article], targets: list[str]) -> list[str
             else:
                 corpus[a.id] = replace(a, text=text)
     return missing
+
+
+# --- đề xuất phần bị thay thế ----------------------------------------------------------------------------------------
+
+_DOC_NO = r"\d+(?:-\w+)?/(?:\d{4}/)?[A-ZĐ][\w-]*"
+_LIST = r"(?:(?:\s*,\s*|\s+và\s+){0}\b)*"
+_TOKEN = re.compile(
+    rf"(?P<doc>\b{_DOC_NO})|(?P<to>\bđến\b)"
+    rf"|\b(?i:điểm)\s+(?P<diem>[a-zđ]\b{_LIST.format('[a-zđ]')})"
+    rf"|\b(?i:khoản)\s+(?P<khoan>\d+[a-zđ]?\b{_LIST.format('[0-9]+[a-zđ]?')})"
+    rf"|\b(?i:điều)\s+(?P<dieu>\d+[a-zđ]?\b{_LIST.format('[0-9]+[a-zđ]?')})")
+_RELEVANT = re.compile(r"hiệu lực|thi hành|bãi bỏ|thay thế|sửa đổi|tổ chức thực hiện", re.IGNORECASE)
+_VERB = re.compile(r"(?P<drop>\b(?:bãi bỏ|huỷ bỏ|hủy bỏ)\b)|(?P<swap>\bthay thế\b(?:\s+cho)?)|(?P<end>\bhết hiệu lực\b)", re.IGNORECASE)
+_AMENDED_BY = re.compile(r"\(?(?:đã\s+)?được\s+(?:sửa đổi|bổ sung|thay thế).*?(?=hết hiệu lực|bị bãi bỏ|;|$)", re.IGNORECASE | re.DOTALL)
+_EXCEPT = re.compile(r"(?<!phòng )(?<!loại )(?<!khấu )\btrừ\b|\bcụm từ\b", re.IGNORECASE)
+_TYPE = r"(?:Bộ luật|Luật|Pháp lệnh|Nghị định|Nghị quyết|Thông tư liên tịch|Thông tư|Quyết định|Chỉ thị)"
+_NAMED = re.compile(rf"\b{_TYPE}(?:\s+[^,;.]{{1,80}}?)?\s+số\s*:?\s*$|\b{_TYPE}\s*$", re.IGNORECASE)
+# ngoài điểm, khoản, điều và tên văn bản thì chỉ những chữ này được đứng trước số hiệu; có chữ khác là câu cần người đọc
+_GLUE = re.compile(r"\b(?:các|những|một số|toàn bộ|cả|của|tại|và|văn bản|quy phạm pháp luật|sau|sau đây|điểm|khoản|điều|đều|bị|từ)\b|[\s,;:.()-]", re.IGNORECASE)
+
+
+def _statement(s: str, default: str | None) -> list[str]:
+    """Các phần mà một câu bãi bỏ nói tới. ValueError khi có chỗ không hiểu.
+
+    Tên văn bản thường nhắc văn bản khác ("Thông tư số A hướng dẫn Nghị định số B"): chỉ A bị bãi bỏ. Vì vậy chữ sau mỗi số hiệu bị
+    bỏ qua cho tới dấu phân cách đứng ngay trước một văn bản khác.
+    """
+    if _EXCEPT.search(s):
+        raise ValueError(s)
+    out: list[str] = []
+    pos, inside = 0, False  # inside: vừa đi qua một số hiệu nằm trong tên văn bản
+    docs = list(re.finditer(_DOC_NO, s))
+    for n, m in enumerate(docs):
+        gap = s[pos:m.start()]
+        pos = m.end()
+        if n:
+            named = _NAMED.search(gap)
+            before = gap[:named.start()] if named else gap
+            # "..., Điều 5, khoản 2 Điều 6 (của) Nghị định số": lấy cả dãy điều khoản đứng trước
+            part = re.search(r"(?:^|[,;.]|\bvà|\bbãi bỏ|\bthay thế)\s*((?:(?:điểm|khoản|điều)\s+\w+(?:(?:\s*,|\s+và)\s+(?:\d+[a-zđ]?|[a-zđ])\b)*[\s,;]*(?:và\s+)?)*(?:của\s+)?)$", before, re.IGNORECASE)
+            if not named or not part:
+                if not named and not inside and re.search(rf"(?:[,;]|\bvà)\s+{_TYPE}\b[^;.]*\bsố\s*$", gap):
+                    raise ValueError(s)  # tên văn bản thứ hai có dấu phẩy, không chắc ranh giới
+                inside = True
+                continue
+            if inside and ";" not in before:
+                raise ValueError(s)  # "hướng dẫn Nghị định số B và Nghị định số C": C là tên hay là văn bản bị bỏ?
+            inside = False
+            prefix = part[1]
+        else:
+            named = _NAMED.search(gap)
+            prefix = gap[:named.start()] if named else gap
+            if _GLUE.sub("", _TOKEN.sub("", prefix)):
+                raise ValueError(s)
+        out += _targets(f"{prefix} {m[0]}", None)
+    if docs:
+        if re.search(r"[;.]\s*(?:điểm|khoản|điều)\s+\w", s[pos:], re.IGNORECASE):
+            raise ValueError(s)
+        return out
+    if not default or _GLUE.sub("", _TOKEN.sub("", s)):
+        raise ValueError(s)
+    return _targets(s, default)
+
+
+def _targets(s: str, default: str | None) -> list[str]:
+    """'điểm a, điểm b khoản 2; khoản 3 Điều 5 Nghị định số 1/2020/NĐ-CP' -> ['1/2020/nđ-cp+5.2.a', …]. ValueError khi không chắc."""
+    diem: list[str] = []
+    khoan: list[str] = []
+    parts: list[str] = []
+    out: list[str] = []
+    to = False
+    for m in _TOKEN.finditer(s):
+        kind, items = m.lastgroup, re.split(r"\s*,\s*|\s+và\s+", m[0].split(maxsplit=1)[-1])
+        if kind == "to":
+            to = True
+            continue
+        if to and (kind != "dieu" or not parts or "." in parts[-1] or not (parts[-1] + items[0]).isdigit()):
+            raise ValueError(s)
+        if kind == "diem":
+            diem += items
+        elif kind == "khoan":
+            if diem and len(items) > 1:
+                raise ValueError(s)
+            khoan += [f"{items[0]}.{d}" for d in diem] or items
+            diem = []
+        elif kind == "dieu":
+            if diem or (khoan and len(items) > 1):
+                raise ValueError(s)
+            if to:
+                parts += [str(i) for i in range(int(parts[-1]) + 1, int(items[0]))]
+            parts += [f"{items[0]}.{k}" for k in khoan] or items
+            khoan = []
+        else:
+            if diem or khoan:
+                raise ValueError(s)
+            out += [f"{canonical(m[0])}+{p}" for p in parts] or [canonical(m[0])]
+            parts = []
+        to = False
+    if diem or khoan or to or (parts and not default):
+        raise ValueError(s)
+    return out + [f"{default}+{p}" for p in parts]
+
+
+# lời mở đầu không mang nội dung: số khoản, "Kể từ ngày Thông tư này có hiệu lực," và câu đứng trước
+_START = re.compile(r"^\s*(?:\d+[a-zđ]?\.|[a-zđ]\)|[-+])\s*|^.*\.\s+(?=[A-ZĐ])|\b(?:kể\s+)?từ ngày\b[^,;]*\bhiệu lực\b[^,;]*,\s*", re.IGNORECASE)
+_LEAD = re.compile(rf"^\s*(?:\d+[a-zđ]?\.|[a-zđ]\))|\b(?:kể\s+)?từ ngày\b.*?\bhiệu lực\b(?:\s+(?:thi hành|pháp luật))?|{_TYPE}(?:\s+này)?(?:\s+số)?|{_DOC_NO}"
+                   r"|\bhết hiệu lực(?:\s+thi hành)?|\bcó hiệu lực(?:\s+thi hành)?|\bbãi bỏ|\bhuỷ bỏ|\bhủy bỏ|\bthay thế(?:\s+cho)?|\bnày\b|\bđây\b"
+                   r"|ngày\s+\d+\s+tháng\s+\d+\s+năm\s+\d+|\bcủa Chính phủ\b|\bnhư\b|\bquy định(?=\s+sau\b)", re.IGNORECASE)
+
+
+def _only_doc(s: str) -> str | None:
+    docs = {canonical(x) for x in re.findall(_DOC_NO, _AMENDED_BY.sub(" ", s))}
+    return docs.pop() if len(docs) == 1 else None
+
+
+@dataclass
+class Suggestion:
+    replaces: list[str]            # có trong kho, dùng được cho --replaces
+    absent: list[str]              # văn bản có nói tới nhưng kho không có
+    unsure: list[str]              # câu máy không dám đoán, người đọc phải tự quyết
+    amends: list[str]              # câu sửa nội dung luật cũ, app không tự sửa được
+    sources: list[tuple[str, list[str]]]  # câu gốc và phần được đề xuất từ câu đó, để người đọc đối chiếu
+
+
+def _rank(doc_id: str) -> int:
+    """Bậc của văn bản, nhỏ là cao. Văn bản bậc dưới không bãi bỏ được văn bản bậc trên."""
+    kind = doc_id.rpartition("/")[2]
+    for n, pattern in enumerate((r"^qh", r"ubtvqh", r"-cp$|^cp$", r"-ttg$")):
+        if re.search(pattern, kind):
+            return n
+    return 4
+
+
+def suggest(law: Law, corpus: dict[str, D.Article]) -> Suggestion:
+    """Đọc các câu "bãi bỏ", "thay thế", "hết hiệu lực" để đề xuất --replaces. Chỉ là đề xuất: câu nào không rõ thì đưa vào `unsure`."""
+    found: list[str] = []
+    out = Suggestion([], [], [], [], [])
+    docs = {a.doc_id for a in corpus.values()}
+    for a in law.articles:
+        if not _RELEVANT.search(a["title"]):
+            continue
+        # chữ trong ngoặc kép là nội dung mới của luật cũ, không phải lời bãi bỏ
+        text = re.sub(r"[“\"][^”\"]*[”\"]", "“…”", a["text"] or a["title"], flags=re.DOTALL)
+        about = _only_doc(a["title"])
+        lead, khoans = parse(text)
+        blocks = [(k.lead, k.diem) for k in khoans]
+        if lead:
+            ls = lead.split("\n")
+            blocks.insert(0, (ls[0], ls[1:]) if ls[0].endswith(":") else (lead, []))
+        for head, items in blocks:
+            listed = head.rstrip().endswith(":")
+            doc = _only_doc(head) or about
+            head_verb = _VERB.search(head)
+            for s in items if listed and items else [head, *items]:
+                verb = _VERB.search(s) or (head_verb if listed else None)
+                own = verb is not None and verb.string is s
+                s = re.sub(r"(/[A-ZĐ]+)\s*-\s*(?=[A-ZĐ]{2})", r"\1-", " ".join(s.split()))  # "TT- BCT"
+                amend = re.search(r"\b(sửa đổi, bổ sung|bổ sung|cụm từ)\b", _AMENDED_BY.sub(" ", s if own or not listed else f"{head} {s}"), re.IGNORECASE)
+                if amend and (not own or amend.start() < verb.start() or "cụm từ" in s):
+                    if doc in docs:
+                        out.amends.append(f"Điều {a['no']}: {s}")
+                    continue
+                if verb is None:
+                    continue
+                core = _AMENDED_BY.sub(" ", s)
+                v = _VERB.search(core) if own else None
+                if v and v.lastgroup == "end":
+                    core = core[:v.start()]  # "Nghị định X hết hiệu lực kể từ ngày Nghị định này..."
+                elif v and v.lastgroup == "swap":
+                    if not re.search(r"\bnày\b[^.;]*$", core[:v.start()]):
+                        core = ""  # chỉ nhận "Nghị định này thay thế ..."
+                    else:
+                        core = core[v.end():]
+                elif v and not re.search(_DOC_NO, core[:v.start()]):
+                    core = core[v.end():]  # "Bãi bỏ X", còn "X bị bãi bỏ" thì giữ nguyên
+                if not re.search(rf"{_DOC_NO}|\b[Đđ]iều \d", core):
+                    continue
+                try:
+                    if _EXCEPT.search(s) or (listed and items and _GLUE.sub("", _LEAD.sub("", head))):
+                        raise ValueError(s)
+                    got = _statement(_START.sub("", core), doc)
+                    if any(_rank(x.partition("+")[0]) < _rank(law.doc_id) for x in got):
+                        raise ValueError(s)
+                    found += got
+                    out.sources.append((f"Điều {a['no']}: {s}", got))
+                except ValueError:
+                    out.unsure.append(f"Điều {a['no']}: {s}")
+    whole = {x for x in found if "+" not in x}
+    left = dict(corpus)
+    for x in dict.fromkeys(found):
+        doc = x.partition("+")[0]
+        if doc == law.doc_id or (x != doc and doc in whole):
+            continue
+        (out.absent if apply_replaces(left, [x]) else out.replaces).append(x)
+    return out
+
+
+def compact(targets: list[str]) -> list[str]:
+    """Ngược với parse_replaces: ['d+5', 'd+6', 'd+7'] -> ['d+5-7']."""
+    by_doc: dict[str, list[str]] = {}
+    for t in targets:
+        doc, _, part = t.partition("+")
+        by_doc.setdefault(doc, []).append(part)
+    out = []
+    for doc, parts in by_doc.items():
+        runs: list[list[str]] = []
+        for p in parts:
+            if runs and p.isdigit() and runs[-1][-1].isdigit() and int(p) == int(runs[-1][-1]) + 1:
+                runs[-1].append(p)
+            else:
+                runs.append([p])
+        text = ",".join(r[0] if len(r) == 1 else f"{r[0]}-{r[-1]}" for r in runs)
+        out.append(f"{doc}+{text}" if text else doc)
+    return out
 
 
 # --- kho mà app dùng ------------------------------------------------------------------------------------------------
@@ -507,14 +721,46 @@ def _date(iso: str) -> str:
     return dt.date.fromisoformat(iso).strftime("%d/%m/%Y")
 
 
-def _preview(law: Law, warn: list[str]) -> None:
+def _cut(items: list[str], n: int, width: int = 300) -> None:
+    for x in items[:n]:
+        print(f"  - {x[:width]}{'…' if len(x) > width else ''}")
+    if len(items) > n:
+        print(f"  … và {len(items) - n} câu nữa")
+
+
+def _show_suggestion(s: Suggestion, docs: set[str]) -> None:
+    if s.replaces:
+        print(f"\nĐỀ XUẤT: {len(s.replaces)} phần luật cũ trong kho hết hiệu lực. Hãy đối chiếu với câu gốc:")
+        usable = set(s.replaces)
+        for sentence, got in s.sources:
+            if ok := [x for x in got if x in usable]:
+                print(f"  - {sentence[:300]}{'…' if len(sentence) > 300 else ''}\n      => {'; '.join(compact(ok))}")
+            # thường chỉ là tên văn bản có nhắc tới, nhưng phải cho người đọc thấy để không sót
+            named = {canonical(x) for x in re.findall(_DOC_NO, sentence)} & docs - {x.partition("+")[0] for x in got}
+            if named:
+                print(f"      ! Câu này còn nhắc {', '.join(sorted(named))}. App không đề xuất bỏ, hãy đọc xem có đúng không")
+    if s.absent:
+        print(f"\nVăn bản cũng bỏ các phần sau, nhưng kho không có nên không cần làm gì: {'; '.join(compact(s.absent))}")
+    if s.unsure:
+        print("\nKHÔNG TỰ ĐOÁN ĐƯỢC, bạn cần đọc và tự ghi --replaces nếu có phần luật cũ hết hiệu lực:")
+        _cut(s.unsure, 15)
+    if s.amends:
+        print("\nVăn bản này còn SỬA nội dung luật cũ. App không tự sửa, phần đó trong kho vẫn là bản cũ:")
+        _cut(s.amends, 8)
+
+
+def _preview(law: Law, warn: list[str], s: Suggestion, docs: set[str]) -> None:
     n = sum(max(1, len(parse(a["text"])[1])) for a in law.articles)
     print(f"{doc_label(law.doc_id)}, hiệu lực từ {_date(law.effective)}: {len(law.articles)} điều, {n} khoản\n")
     for a in law.articles:
         print(f"  {a['title'][:90]}  [{len(parse(a['text'])[1])} khoản, {len(a['text'].split())} chữ]")
+    _show_suggestion(s, docs)
+    # câu đã hiện ở trên thì không lặp lại
+    seen = {" ".join(x.split()) for x in [*(x for x, _ in s.sources), *s.unsure, *s.amends]}
     hits = [f"Điều {a['no']}: {x}" for a in law.articles for x in [a["title"], *a["text"].split("\n")] if _REPEALS.search(x)]
+    hits = [x for x in hits if " ".join(x.split()) not in seen]
     if hits:
-        print("\nCác câu có thể nói về việc thay thế luật cũ:")
+        print("\nCác câu khác có nhắc đến thay thế, bãi bỏ:")
         for x in hits[:30]:
             print(f"  - {x[:220]}")
         if len(hits) > 30:
@@ -529,19 +775,33 @@ def _preview(law: Law, warn: list[str]) -> None:
 
 def _add(a: argparse.Namespace) -> None:
     law, warn = draft(Path(a.file), a.id, a.effective)
-    law.replaces = [t for s in a.replaces or [] if s != "none" for t in parse_replaces(s)]
+    specs = a.replaces or []
+    if "none" in specs and len(specs) > 1:
+        raise LawError("--replaces none không dùng chung với phần khác")
     base = D.load_corpus()
-    _preview(law, warn)
+    before, _ = active(base, dt.date.fromisoformat(law.effective))
+    s = suggest(law, before)
+    typed = [t for x in specs if x not in ("none", "auto") for t in parse_replaces(x)]
+    auto = s.replaces if "auto" in specs else []
+    whole = {x for x in typed if "+" not in x}  # tự ghi cả văn bản thì không cần từng phần của nó nữa
+    law.replaces = list(dict.fromkeys(typed + [x for x in auto if x.partition("+")[0] not in whole]))
+    _preview(law, warn, s, {x.doc_id for x in before.values()})
     check(law, base)
     if law.replaces:
-        print(f"\nHết hiệu lực từ {_date(law.effective)}: {', '.join(law.replaces)}")
+        print(f"\nHết hiệu lực từ {_date(law.effective)}: {'; '.join(compact(law.replaces))}")
     if not a.save:
-        print("\nMới xem thử, chưa lưu. Đối chiếu với bản gốc, rồi chạy lại kèm --replaces và --save.")
+        accept = " --accept-warnings" if warn or s.unsure else ""
+        print("\nMới xem thử, chưa lưu. Đối chiếu với bản gốc, rồi chạy lại lệnh này kèm:")
+        if s.replaces:
+            print(f"  --save --replaces auto{accept}      nếu đồng ý với đề xuất (thêm --replaces \"...\" để bổ sung)")
+        print(f"  --save --replaces \"...\"{accept}     nếu muốn tự ghi, hoặc none nếu không thay thế gì")
         return
-    if not a.replaces:
-        raise LawError("cần cho biết văn bản này thay thế phần nào bằng --replaces, hoặc --replaces none")
-    if warn and not a.accept_warnings:
-        raise LawError("còn mục CẦN XEM LẠI. Kiểm tra xong thì thêm --accept-warnings")
+    if not specs:
+        raise LawError("cần cho biết văn bản này thay thế phần nào: --replaces auto để dùng đề xuất, tự ghi, hoặc none")
+    if specs == ["auto"] and not s.replaces:
+        raise LawError("không có đề xuất nào để dùng. Hãy tự ghi --replaces, hoặc none")
+    if (warn or (auto and s.unsure)) and not a.accept_warnings:
+        raise LawError("còn mục CẦN XEM LẠI hoặc KHÔNG TỰ ĐOÁN ĐƯỢC. Kiểm tra xong thì thêm --accept-warnings")
     LAWS_DIR.mkdir(parents=True, exist_ok=True)
     law.path.write_text(json.dumps(law.__dict__, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"\nĐã lưu {law.path}")
@@ -560,7 +820,7 @@ def main(argv: list[str] | None = None) -> None:
     s.add_argument("file")
     s.add_argument("--id", help="số hiệu, khi không đọc được từ file")
     s.add_argument("--effective", help="ngày hiệu lực YYYY-MM-DD, khi không đọc được từ file")
-    s.add_argument("--replaces", action="append", help='phần luật cũ hết hiệu lực, ghi được nhiều lần; "none" nếu không có')
+    s.add_argument("--replaces", action="append", help='phần luật cũ hết hiệu lực, ghi được nhiều lần; "auto" để dùng đề xuất, "none" nếu không có')
     s.add_argument("--save", action="store_true")
     s.add_argument("--accept-warnings", action="store_true", help="đã kiểm tra các mục cần xem lại")
     sub.add_parser("list", help="các văn bản đã thêm")
