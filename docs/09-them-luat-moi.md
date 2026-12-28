@@ -81,7 +81,7 @@ docker compose run --rm setup python -m legal_rag.laws add /app/data/168.docx
 Luật Trật tự, an toàn giao thông đường bộ 36/2024/QH15, bản PDF hợp nhất năm 2026: tách đủ 89 điều. So Điều 1–23 với bản PDF Công báo năm 2024: 16 điều giống hệt,
 7 điều khác đều do luật sửa đổi hoặc dòng "Xem tiếp Công báo", không có lỗi trích chữ. Trang 74 của bản hợp nhất là ảnh nên thiếu khoản 4–7 Điều 89, app có cảnh báo.
 
-Nghị định 168/2024/NĐ-CP, bản `.doc` từ vbpl.vn: tách đủ 55 điều. Thử trong kho tạm, bỏ cả Nghị định 100/2019:
+Nghị định 168/2024/NĐ-CP, bản `.doc` từ vbpl.vn: tách đủ 55 điều. File nằm ở `tests/data/168.2024.NĐ.CP.doc` và được test tự động dùng để kiểm tra việc nhập. Thử trong kho tạm, bỏ cả Nghị định 100/2019:
 
 - "Xe máy không đội mũ bảo hiểm" trả lời đúng mức mới, 400.000–600.000 đồng, cho cả người lái và người ngồi sau.
 - "Ô tô vượt đèn đỏ" bị từ chối và có cảnh báo: luật viết là "không chấp hành hiệu lệnh của đèn tín hiệu giao thông" nên tìm trượt.

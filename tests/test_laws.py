@@ -1,6 +1,7 @@
 import datetime as dt
 import json
 import zipfile
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -302,3 +303,26 @@ def test_cli_dung_de_xuat(tmp_path, monkeypatch, capsys):
         L.main(["add", f, "--save", "--replaces", "none", "--replaces", "auto"])
     L.main(["add", f, "--save", "--accept-warnings", "--replaces", "auto", "--replaces", f"{OLD}+5"])
     assert L.load_laws()[0].replaces == [f"{OLD}+5", f"{OLD}+6"]
+
+
+@pytest.mark.skipif(L._antiword() is None, reason="cần antiword để đọc .doc")
+def test_nhap_nghi_dinh_168_that():
+    """File .doc thật từ vbpl.vn. Kho giả chỉ có vài điều của Nghị định 100, đủ để thấy luật mới đè luật cũ."""
+    law, warn = L.draft(Path(__file__).parent / "data" / "168.2024.NĐ.CP.doc")
+    assert (law.doc_id, law.effective) == ("168/2024/nđ-cp", "2025-01-01")
+    assert [a["no"] for a in law.articles] == [str(n) for n in range(1, 56)]
+    assert sum(max(1, len(parse(a["text"])[1])) for a in law.articles) == 334
+    assert len(warn) == 1 and "hiệu lực vào ngày khác" in warn[0]
+
+    base = {a.id: a for a in [art(OLD, 6, "1. Phạt cũ."), art(OLD, 12, "1. Một.\n2. Hai:\na) A;\nb) B;\nc) C."), art(OLD, 39, "1. Còn.")]}
+    s = L.suggest(law, base)
+    assert s.replaces == [f"{OLD}+6", f"{OLD}+12.1", f"{OLD}+12.2.c"]
+    assert len(s.replaces) + len(s.absent) == 185 and not s.unsure
+
+    law.replaces = s.replaces
+    before, _ = L.active(base, dt.date(2024, 12, 31), [law])
+    after, _ = L.active(base, dt.date(2025, 1, 1), [law])
+    assert before == base
+    assert f"{OLD}+6" not in after and after[f"{OLD}+39"] is base[f"{OLD}+39"]
+    assert "C." not in after[f"{OLD}+12"].text and "b) B" in after[f"{OLD}+12"].text
+    assert "mũ bảo hiểm" in after["168/2024/nđ-cp+7"].text
