@@ -84,7 +84,7 @@ Luật Trật tự, an toàn giao thông đường bộ 36/2024/QH15, bản PDF 
 Nghị định 168/2024/NĐ-CP, bản `.doc` từ vbpl.vn: tách đủ 55 điều. File nằm ở `tests/data/168.2024.NĐ.CP.doc` và được test tự động dùng để kiểm tra việc nhập. Thử trong kho tạm, bỏ cả Nghị định 100/2019:
 
 - "Xe máy không đội mũ bảo hiểm" trả lời đúng mức mới, 400.000–600.000 đồng, cho cả người lái và người ngồi sau.
-- "Ô tô vượt đèn đỏ" bị từ chối và có cảnh báo: luật viết là "không chấp hành hiệu lệnh của đèn tín hiệu giao thông" nên tìm trượt.
+- "Ô tô vượt đèn đỏ" lúc đầu bị từ chối, vì luật viết là "không chấp hành hiệu lệnh của đèn tín hiệu giao thông". Sau khi thêm bảng cách nói đời thường (docs/05 mục G11), app trả lời đúng 18–20 triệu đồng.
 - Hỏi về nồng độ cồn khi lái ô tô thì điều đứng đầu là của Nghị định 142/2017 (hàng hải), không phải Nghị định 168.
 
 Phần đề xuất cho Nghị định 168 khớp hoàn toàn với danh sách 185 mục lập riêng trước đó: 180 mục có trong kho, 5 mục không có. Chạy thử trên 3.266 văn bản của kho gốc, app đề xuất
@@ -101,6 +101,7 @@ Khi nhập nghị định này, nhớ kiểm tra tình trạng mới nhất: the
 
 ## Giới hạn
 
+- Luật mới dùng từ khác với cách dân hay nói thì thêm một dòng vào bảng trong `src/legal_rag/everyday.py`.
 - **R@5 = .926 đo trên kho gốc, không áp dụng cho luật mới.** Nên viết 20–30 câu hỏi về luật mới để kiểm tra.
 - Ngưỡng cảnh báo "Nên kiểm tra kỹ" cũng chọn trên kho gốc. Thêm nhiều luật thì nên chọn lại.
 - Mỗi văn bản chỉ có một ngày hiệu lực. Nếu vài khoản có hiệu lực muộn hơn, app chỉ cảnh báo lúc nhập.

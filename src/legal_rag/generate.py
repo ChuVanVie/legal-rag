@@ -177,9 +177,10 @@ def fit_diem(a: D.Article, query: str, max_words: int) -> str:
     return "\n".join(out)
 
 
-def build_prompt(query: str, articles: list[D.Article], max_words: int = 1200, fit=fit_article) -> str:
+def build_prompt(query: str, articles: list[D.Article], max_words: int = 1200, fit=fit_article, pick: str = "") -> str:
+    """pick: câu dùng để chọn khoản, điểm của điều dài, khi khác câu hỏi (xem everyday.py)."""
     blocks = [
-        f'<nguon so="{i}" van_ban="{doc_label(a.doc_id)}">\n{a.title}\n{fit(a, query, max_words)}\n</nguon>'
+        f'<nguon so="{i}" van_ban="{doc_label(a.doc_id)}">\n{a.title}\n{fit(a, pick or query, max_words)}\n</nguon>'
         for i, a in enumerate(articles, 1)
     ]
     return "\n\n".join(blocks) + f"\n\n<cau_hoi>{query}</cau_hoi>"
@@ -282,14 +283,14 @@ def generate_v2(client: CachedClient, query: str, articles: list[D.Article], max
     return _from_quotes(row, o, query, articles, max_words)
 
 
-def generate_v3(client: CachedClient, query: str, articles: list[D.Article], max_words: int = 1200) -> Generated:
+def generate_v3(client: CachedClient, query: str, articles: list[D.Article], max_words: int = 1200, pick: str = "") -> Generated:
     """Như v2, thêm bước đối chiếu đối tượng cho từng đoạn chép. Có trả lời hay không do code quyết định:
     phải có đoạn khớp, và mọi đoạn khớp đều có thật trong nguồn, nếu không thì từ chối, kể cả khi model
     vẫn viết câu trả lời (một đoạn bịa là đủ để câu trả lời nêu sai mức phạt, docs/05 mục G10). Model tự viết "không tìm thấy" cũng tính là từ chối."""
-    row = client.ask(SYSTEM_V3, build_prompt(query, articles, max_words, fit_diem), AnswerV3)
+    row = client.ask(SYSTEM_V3, build_prompt(query, articles, max_words, fit_diem, pick), AnswerV3)
     if row["output"] is None:
-        return _from_quotes(row, {"quotes": [], "found": False, "answer": ""}, query, articles, max_words)
-    g = _from_quotes(row, row["output"] | {"found": True}, query, articles, max_words)
+        return _from_quotes(row, {"quotes": [], "found": False, "answer": ""}, pick or query, articles, max_words)
+    g = _from_quotes(row, row["output"] | {"found": True}, pick or query, articles, max_words)
     used = [q["valid"] for q in g.quotes if q["matches"]]
     if _norm(g.answer).startswith(_norm(REFUSAL)) or not used or not all(used):
         g.found, g.answer, g.cited, g.invalid_citations = False, REFUSAL, [], 0

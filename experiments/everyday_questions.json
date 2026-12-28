@@ -1,0 +1,397 @@
+{
+ "design": [
+  {
+   "q": "Ô tô vượt đèn đỏ bị phạt bao nhiêu tiền?",
+   "old": [
+    "100/2019/nđ-cp+5"
+   ],
+   "new": [
+    "168/2024/nđ-cp+6"
+   ]
+  },
+  {
+   "q": "Xe máy vượt đèn đỏ bị phạt bao nhiêu?",
+   "old": [
+    "100/2019/nđ-cp+6"
+   ],
+   "new": [
+    "168/2024/nđ-cp+7"
+   ]
+  },
+  {
+   "q": "Đi xe đạp vượt đèn đỏ có bị phạt không?",
+   "old": [
+    "100/2019/nđ-cp+8"
+   ],
+   "new": [
+    "168/2024/nđ-cp+9"
+   ]
+  },
+  {
+   "q": "Đi xe máy quên mang bằng lái bị phạt thế nào?",
+   "old": [
+    "100/2019/nđ-cp+21"
+   ],
+   "new": [
+    "168/2024/nđ-cp+18"
+   ]
+  },
+  {
+   "q": "Không có bằng lái mà lái xe hơi thì phạt bao nhiêu?",
+   "old": [
+    "100/2019/nđ-cp+21"
+   ],
+   "new": [
+    "168/2024/nđ-cp+18"
+   ]
+  },
+  {
+   "q": "Uống rượu bia lái xe máy bị phạt bao nhiêu?",
+   "old": [
+    "100/2019/nđ-cp+6"
+   ],
+   "new": [
+    "168/2024/nđ-cp+7"
+   ]
+  },
+  {
+   "q": "Lái xe hơi khi say rượu bị phạt thế nào?",
+   "old": [
+    "100/2019/nđ-cp+5"
+   ],
+   "new": [
+    "168/2024/nđ-cp+6"
+   ]
+  },
+  {
+   "q": "Xe máy rẽ không xi nhan phạt bao nhiêu?",
+   "old": [
+    "100/2019/nđ-cp+6"
+   ],
+   "new": [
+    "168/2024/nđ-cp+7"
+   ]
+  },
+  {
+   "q": "Xe máy chở 3 người bị phạt bao nhiêu?",
+   "old": [
+    "100/2019/nđ-cp+6"
+   ],
+   "new": [
+    "168/2024/nđ-cp+7"
+   ]
+  },
+  {
+   "q": "Chạy xe máy lên vỉa hè bị phạt bao nhiêu?",
+   "old": [
+    "100/2019/nđ-cp+6"
+   ],
+   "new": [
+    "168/2024/nđ-cp+7"
+   ]
+  },
+  {
+   "q": "Xe không chính chủ bị phạt bao nhiêu?",
+   "old": [
+    "100/2019/nđ-cp+30"
+   ],
+   "new": [
+    "168/2024/nđ-cp+32"
+   ]
+  },
+  {
+   "q": "Độ xe máy có bị phạt không?",
+   "old": [
+    "100/2019/nđ-cp+30",
+    "100/2019/nđ-cp+17"
+   ],
+   "new": [
+    "168/2024/nđ-cp+32",
+    "168/2024/nđ-cp+14"
+   ]
+  },
+  {
+   "q": "Quên mang cà vẹt xe bị phạt bao nhiêu?",
+   "old": [
+    "100/2019/nđ-cp+21"
+   ],
+   "new": [
+    "168/2024/nđ-cp+18"
+   ]
+  },
+  {
+   "q": "Không đội nón bảo hiểm phạt bao nhiêu?",
+   "old": [
+    "100/2019/nđ-cp+6"
+   ],
+   "new": [
+    "168/2024/nđ-cp+7"
+   ]
+  },
+  {
+   "q": "Ô tô chạy quá tốc độ 15km/h phạt bao nhiêu?",
+   "old": [
+    "100/2019/nđ-cp+5"
+   ],
+   "new": [
+    "168/2024/nđ-cp+6"
+   ]
+  },
+  {
+   "q": "Muốn lấy tiền thất nghiệp cần điều kiện gì?",
+   "old": [
+    "38/2013/qh13+49"
+   ],
+   "new": [
+    "38/2013/qh13+49"
+   ]
+  },
+  {
+   "q": "Đánh bài ăn tiền bị phạt hành chính bao nhiêu?",
+   "old": [
+    "167/2013/nđ-cp+26"
+   ],
+   "new": [
+    "167/2013/nđ-cp+26"
+   ]
+  },
+  {
+   "q": "Ăn trộm đồ của người khác bị phạt hành chính thế nào?",
+   "old": [
+    "167/2013/nđ-cp+15"
+   ],
+   "new": [
+    "167/2013/nđ-cp+15"
+   ]
+  },
+  {
+   "q": "Vợ muốn ly dị nhưng chồng không chịu thì sao?",
+   "old": [
+    "52/2014/qh13+56",
+    "52/2014/qh13+51"
+   ],
+   "new": [
+    "52/2014/qh13+56",
+    "52/2014/qh13+51"
+   ]
+  },
+  {
+   "q": "Bỏ cọc mua nhà có lấy lại được tiền cọc không?",
+   "old": [
+    "91/2015/qh13+328"
+   ],
+   "new": [
+    "91/2015/qh13+328"
+   ]
+  },
+  {
+   "q": "Trường hợp nào được hoãn đi lính?",
+   "old": [
+    "140/2015/tt-bqp+5"
+   ],
+   "new": [
+    "140/2015/tt-bqp+5"
+   ]
+  }
+ ],
+ "holdout": [
+  {
+   "q": "Tài xế xe hơi không dừng đèn đỏ thì mức phạt là bao nhiêu?",
+   "old": [
+    "100/2019/nđ-cp+5"
+   ],
+   "new": [
+    "168/2024/nđ-cp+6"
+   ]
+  },
+  {
+   "q": "Tôi chạy xe máy qua ngã tư lúc đèn đỏ thì bị xử lý thế nào?",
+   "old": [
+    "100/2019/nđ-cp+6"
+   ],
+   "new": [
+    "168/2024/nđ-cp+7"
+   ]
+  },
+  {
+   "q": "Vượt đèn vàng bằng xe máy có bị phạt?",
+   "old": [
+    "100/2019/nđ-cp+6"
+   ],
+   "new": [
+    "168/2024/nđ-cp+7"
+   ]
+  },
+  {
+   "q": "Nhậu xong lái ô tô về nhà bị phạt mấy triệu?",
+   "old": [
+    "100/2019/nđ-cp+5"
+   ],
+   "new": [
+    "168/2024/nđ-cp+6"
+   ]
+  },
+  {
+   "q": "Có uống bia rồi đi xe đạp thì có bị phạt không?",
+   "old": [
+    "100/2019/nđ-cp+8"
+   ],
+   "new": [
+    "168/2024/nđ-cp+9"
+   ]
+  },
+  {
+   "q": "Mất bằng lái mà vẫn chạy xe máy thì phạt sao?",
+   "old": [
+    "100/2019/nđ-cp+21"
+   ],
+   "new": [
+    "168/2024/nđ-cp+18"
+   ]
+  },
+  {
+   "q": "Kẹp 3 trên xe máy bị phạt mấy trăm nghìn?",
+   "old": [
+    "100/2019/nđ-cp+6"
+   ],
+   "new": [
+    "168/2024/nđ-cp+7"
+   ]
+  },
+  {
+   "q": "Lái ô tô quên bật xi nhan khi chuyển làn phạt sao?",
+   "old": [
+    "100/2019/nđ-cp+5"
+   ],
+   "new": [
+    "168/2024/nđ-cp+6"
+   ]
+  },
+  {
+   "q": "Xe máy leo lề để tránh kẹt xe bị phạt không?",
+   "old": [
+    "100/2019/nđ-cp+6"
+   ],
+   "new": [
+    "168/2024/nđ-cp+7"
+   ]
+  },
+  {
+   "q": "Mua xe cũ chưa sang tên thì bị phạt bao nhiêu?",
+   "old": [
+    "100/2019/nđ-cp+30"
+   ],
+   "new": [
+    "168/2024/nđ-cp+32"
+   ]
+  },
+  {
+   "q": "Đi xe máy không mang giấy tờ xe bị phạt bao nhiêu?",
+   "old": [
+    "100/2019/nđ-cp+21"
+   ],
+   "new": [
+    "168/2024/nđ-cp+18"
+   ]
+  },
+  {
+   "q": "Xe máy không có gương bị phạt bao nhiêu?",
+   "old": [
+    "100/2019/nđ-cp+17"
+   ],
+   "new": [
+    "168/2024/nđ-cp+14"
+   ]
+  },
+  {
+   "q": "Vừa lái ô tô vừa nghe điện thoại bị phạt bao nhiêu?",
+   "old": [
+    "100/2019/nđ-cp+5"
+   ],
+   "new": [
+    "168/2024/nđ-cp+6"
+   ]
+  },
+  {
+   "q": "Xe máy chạy ngược chiều phạt bao nhiêu?",
+   "old": [
+    "100/2019/nđ-cp+6"
+   ],
+   "new": [
+    "168/2024/nđ-cp+7"
+   ]
+  },
+  {
+   "q": "Người đi bộ băng qua đường khi đèn đỏ có bị phạt không?",
+   "old": [
+    "100/2019/nđ-cp+9"
+   ],
+   "new": [
+    "168/2024/nđ-cp+10"
+   ]
+  },
+  {
+   "q": "Bán hàng rong lấn chiếm vỉa hè bị phạt bao nhiêu?",
+   "old": [
+    "100/2019/nđ-cp+12"
+   ],
+   "new": [
+    "168/2024/nđ-cp+12"
+   ]
+  },
+  {
+   "q": "Bị nghỉ việc thì mỗi tháng nhận được bao nhiêu tiền thất nghiệp?",
+   "old": [
+    "38/2013/qh13+50"
+   ],
+   "new": [
+    "38/2013/qh13+50"
+   ]
+  },
+  {
+   "q": "Chơi số đề bị phạt hành chính bao nhiêu?",
+   "old": [
+    "167/2013/nđ-cp+26"
+   ],
+   "new": [
+    "167/2013/nđ-cp+26"
+   ]
+  },
+  {
+   "q": "Đánh nhau ngoài đường bị phạt bao nhiêu?",
+   "old": [
+    "167/2013/nđ-cp+5"
+   ],
+   "new": [
+    "167/2013/nđ-cp+5"
+   ]
+  },
+  {
+   "q": "Hai vợ chồng cùng đồng ý ly dị thì tòa giải quyết ra sao?",
+   "old": [
+    "52/2014/qh13+55"
+   ],
+   "new": [
+    "52/2014/qh13+55"
+   ]
+  },
+  {
+   "q": "Ly dị rồi thì con ở với ai?",
+   "old": [
+    "52/2014/qh13+81"
+   ],
+   "new": [
+    "52/2014/qh13+81"
+   ]
+  },
+  {
+   "q": "Đang học đại học có phải đi lính không?",
+   "old": [
+    "140/2015/tt-bqp+5"
+   ],
+   "new": [
+    "140/2015/tt-bqp+5"
+   ]
+  }
+ ]
+}

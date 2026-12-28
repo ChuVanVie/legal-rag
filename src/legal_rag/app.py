@@ -33,6 +33,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from legal_rag import data as D
 from legal_rag import laws, trace
 from legal_rag.chunking import doc_label
+from legal_rag.everyday import expand
 from legal_rag.generate import SYSTEM_V3, AnswerV3, CachedClient, build_prompt, fit_diem, generate_v3
 from legal_rag.local_llm import LocalAPI
 from legal_rag.retrievers.dense import MODELS_DIR
@@ -129,16 +130,16 @@ class Assistant:
 
     def search(self, query: str, k: int) -> dict:
         t0 = time.perf_counter()
-        hits = self.retriever.search(query, k)
+        hits = self.retriever.search(expand(query), k)
         return {"seconds": round(time.perf_counter() - t0, 3), "unsure": not hits or hits[0][1] < UNSURE_BELOW,
                 "results": [self._article(d) | {"rank": i, "score": round(float(s), 4)} for i, (d, s) in enumerate(hits, 1)]}
 
     def _cached(self, question: str, ctx: list[str]) -> bool:
-        prompt = build_prompt(question, [self.corpus[d] for d in ctx], MAX_WORDS, fit_diem)
+        prompt = build_prompt(question, [self.corpus[d] for d in ctx], MAX_WORDS, fit_diem, expand(question))
         return self.client.key(SYSTEM_V3, prompt, AnswerV3) in self.client.cache
 
     def examples(self) -> list[dict]:
-        ctx = lambda q: [d for d, _ in self.retriever.search(q, K)][::-1]  # noqa: E731
+        ctx = lambda q: [d for d, _ in self.retriever.search(expand(q), K)][::-1]  # noqa: E731
         return [{"question": q, "ready": self._cached(q, ctx(q))} for q in EXAMPLES]
 
     def progress(self) -> dict:
@@ -170,7 +171,7 @@ class Assistant:
                 self._ctx, self._draft = ctx, ""
                 self.model.load_seconds, self.model.on_text = 0.0, on_text
             t1 = time.perf_counter()
-            g = generate_v3(self.client, question, [self.corpus[d] for d in ctx], MAX_WORDS)
+            g = generate_v3(self.client, question, [self.corpus[d] for d in ctx], MAX_WORDS, expand(question))
             ok = g.status == "ok"
             if first:
                 steps["load"] = self.model.load_seconds

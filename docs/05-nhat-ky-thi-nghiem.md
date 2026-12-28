@@ -841,3 +841,21 @@ G5 đã được dùng để đề xuất thứ tự đảo nên số của nó 
 
 - **Giữ E39 theo quy tắc.** Fine-tune chắc chắn xếp đáp án lên cao hơn, nhưng **chưa chứng minh được** là đưa thêm đáp án vào top 5.
 - **Số dev đã lạc quan:** R@5 trên dev tăng 2,3 điểm (p = .049), trên test chỉ còn 0,9. Đây là lý do phải giữ riêng tập test.
+
+### G11 — Hiểu cách nói đời thường
+- **Vấn đề:** "vượt đèn đỏ", "sổ đỏ", "xe hơi", "xi nhan", "đuổi việc" không xuất hiện lần nào trong 60.935 điều luật. Dev chỉ có 1 câu vượt đèn đỏ nên điểm dev không cho thấy lỗi này.
+- **Cách làm:** bảng khoảng 25 cách nói (`src/legal_rag/everyday.py`), nối từ của luật vào cuối câu hỏi khi tìm và khi chọn khoản, điểm đưa cho model. Model vẫn đọc câu hỏi gốc.
+- **Bộ đo:** 43 câu đời thường tự viết (`experiments/everyday_questions.json`), 21 câu để thiết kế và 22 câu chỉ chấm một lần sau khi chốt bảng. Số câu có điều đúng trong top 5:
+
+  | | Trước | Sau |
+  |---|---|---|
+  | Câu thiết kế, kho gốc | 12/21 | 20/21 |
+  | **Câu giữ kín, kho gốc** | 13/22 | **21/22** |
+  | Câu giữ kín, Nghị định 168 thay Nghị định 100 (kho tạm) | 11/22 | 20/22 |
+
+- **Bộ câu hỏi thật:** dev đổi 3/482 câu, R@5 giữ nguyên, MRR của 3 câu đó từ .542 lên .708. Train đổi 16/1.926 câu, R@5 của 16 câu đó từ .594 lên .719, MRR từ .558 xuống .542. Không chạy test.
+- **Đã thử và bỏ:** thêm "xe mô tô, xe gắn máy" cho mọi câu có "xe máy" (18 câu dev bị ảnh hưởng, R@5 từ .917 xuống .861), nên chỉ thêm khi câu có lỗi giao thông trong bảng. Mở rộng BHXH, BHYT cũng không giúp.
+- **Hỏi model thật, 4 câu:** 3 câu vượt đèn đỏ đúng mức phạt (Nghị định 168: ô tô 18–20 triệu, xe máy 4–6 triệu; kho gốc: ô tô 3–5 triệu).
+  "Uống rượu bia lái xe máy" tìm đúng Điều 6 ở hạng 1 nhưng **vẫn bị từ chối**: model chép đủ 4 đoạn của điều về xe đạp rồi dừng. Đây là lỗi bước đọc như câu máy tuốt lúa ở G9, chưa sửa.
+- **Giới hạn:** bảng và cả hai bộ câu hỏi do cùng một người viết (Claude), nên số trên lạc quan. Cách nói ngoài bảng không được giúp, ví dụ "vừa lái ô tô vừa nghe điện thoại" vẫn đứng hạng 9.
+  Ngưỡng cảnh báo giữ nguyên: ở bộ giữ kín không câu nào trượt mà thiếu cảnh báo, nhưng 12/22 câu bị cảnh báo dù phần lớn đã tìm đúng.
