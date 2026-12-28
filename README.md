@@ -25,6 +25,7 @@ rerank, chunking, sinh câu trả lời có trích dẫn, đánh giá và triể
 | [docs/06-thuat-ngu.md](docs/06-thuat-ngu.md) | Giải thích thuật ngữ |
 | [docs/07-tong-ket.md](docs/07-tong-ket.md) | Kết quả cuối và các bài học rút ra |
 | [docs/08-tong-hop-du-an.md](docs/08-tong-hop-du-an.md) | **Tổng hợp cả dự án trong 10 phút, nên đọc đầu tiên** |
+| [docs/09-them-luat-moi.md](docs/09-them-luat-moi.md) | Cách thêm văn bản luật mới và bỏ luật cũ hết hiệu lực |
 
 Thứ tự đọc gợi ý: 08 để nắm tổng thể, rồi 01 → 02 → 03 → 04, còn 05 và 06 dùng để tra cứu trong lúc làm.
 
@@ -87,6 +88,7 @@ legal-rag/
 │   ├── generate.py       # LLM sinh câu trả lời
 │   ├── app.py            # API + trang hỏi đáp (giai đoạn 7)
 │   ├── setup.py          # chuẩn bị dữ liệu, embedding, model cho máy mới
+│   ├── laws.py           # thêm luật mới, bỏ phần hết hiệu lực
 │   ├── scope.py          # văn bản quy định gì, áp dụng cho ai
 │   ├── finetune.py       # fine-tune e5-small trên train bằng CPU
 │   ├── trace.py          # ghi lại từng câu hỏi của app

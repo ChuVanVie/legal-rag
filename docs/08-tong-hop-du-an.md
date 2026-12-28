@@ -144,7 +144,7 @@ Cách chạy không cần Docker nằm trong [README](../README.md).
 
 **Giới hạn:**
 
-- Dữ liệu dừng ở năm 2021 và không theo dõi hiệu lực văn bản.
+- Kho gốc dừng ở năm 2021. Có thể [thêm luật mới](09-them-luat-moi.md) từ Word, text hoặc PDF có chữ, nhưng phần nào hết hiệu lực thì phải có người đối chiếu.
 - Mỗi câu mới mất vài phút, một lúc chỉ phục vụ một người.
 - Chưa có người kiểm chất lượng câu trả lời.
 - Chưa ai chạy trọn từ đầu trên máy khác.
@@ -154,7 +154,7 @@ Cách chạy không cần Docker nằm trong [README](../README.md).
 1. **Model trả lời mạnh hơn, chạy bằng GPU hoặc API.** Giải quyết cả tốc độ lẫn lỗi đọc sai, là hai điểm yếu lớn nhất.
 2. **Nhờ người biết luật chấm** khoảng 30–50 câu trả lời.
 3. **Giảm số câu tìm trượt**, hiện là 57/788 câu test.
-4. **Cập nhật văn bản và hiệu lực**, nếu muốn đi xa hơn mục đích học.
+4. **Bổ sung văn bản mới** và viết câu hỏi kiểm tra riêng cho chúng, nếu muốn đi xa hơn mục đích học.
 
 ## 10. Câu hỏi thường gặp
 
@@ -183,6 +183,7 @@ Không. Đó là câu trả lời thật của model, đã chạy trước và �
 | Fine-tune embedding | `src/legal_rag/finetune.py` |
 | Prompt, trả lời, kiểm đoạn chép | `src/legal_rag/generate.py` |
 | Chạy Gemma trên máy | `src/legal_rag/local_llm.py` |
+| Thêm luật mới | `src/legal_rag/laws.py` |
 | API và trang web | `src/legal_rag/app.py`, `static/index.html` |
 | Chỉ số đo và chạy thí nghiệm | `src/legal_rag/evaluate.py`, `experiment.py` |
 | Cấu hình và kết quả từng lần chạy | `experiments/` |

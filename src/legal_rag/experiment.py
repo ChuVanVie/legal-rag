@@ -92,8 +92,12 @@ class ExperimentConfig(BaseModel):
     latency_n: int | None = None  # đo độ trễ trên n câu đầu (None: cả tập); dùng cho cấu hình chậm
 
 
-def build_retriever(cfg: ExperimentConfig, corpus: dict[str, D.Article]):
-    ch = make_chunks(cfg.chunking, corpus) if cfg.chunking else None
+def build_retriever(cfg: ExperimentConfig, corpus: dict[str, D.Article], groups: list | None = None):
+    """groups: các laws.Group khi app có luật thêm sau; thí nghiệm không dùng, chỉ chạy trên kho gốc."""
+    if groups:
+        ch = [(*make_chunks(cfg.chunking, g.articles), g.keep) for g in groups]
+    else:
+        ch = [(*make_chunks(cfg.chunking, corpus), None)] if cfg.chunking else None
     return _build(cfg.retriever, corpus, ch)
 
 
@@ -103,7 +107,7 @@ def make_chunks(c: ChunkingConfig, corpus: dict[str, D.Article]) -> tuple[list, 
     return chunks, chunk_tag(chunks, c.strategy, c.header)
 
 
-def _build(r, corpus: dict[str, D.Article], ch: tuple[list, str] | None = None):
+def _build(r, corpus: dict[str, D.Article], ch: list[tuple[list, str, set | None]] | None = None):
     if r.type == "rerank":
         from legal_rag.rerank import RerankRetriever
         return RerankRetriever(_build(r.base, corpus, ch), corpus, r.model, depth=r.depth, max_len=r.max_len,
@@ -122,19 +126,26 @@ def _build(r, corpus: dict[str, D.Article], ch: tuple[list, str] | None = None):
         return BM25Retriever(
             corpus, tokenizer=r.tokenizer, k1=r.k1, b=r.b,
             stopword_df=r.stopword_df, strip_query=r.strip_query,
-            chunks=ch[0] if ch else None, chunk_tag=ch[1] if ch else "",
+            chunks=ch[0][0] if ch else None, chunk_tag=ch[0][1] if ch else "",
+            keep=ch[0][2] if ch else None, extra=ch[1:] if ch else (),
         )
     if r.type == "dense" and r.backend == "qdrant":
         from legal_rag.retrievers.qdrant import QdrantRetriever
 
         if not ch:
             raise ValueError("backend qdrant chỉ hỗ trợ dense theo chunk")
-        return QdrantRetriever(corpus, r.model, chunk_tag=ch[1], max_len=r.max_len)
+        extra = None
+        if ch[1:]:
+            from legal_rag.retrievers.dense import DenseRetriever
+            extra = DenseRetriever(corpus, r.model, max_len=r.max_len, chunk_tag=ch[1][1], keep=ch[1][2],
+                                   extra=[(tag, keep) for _, tag, keep in ch[2:]])
+        return QdrantRetriever(corpus, r.model, chunk_tag=ch[0][1], max_len=r.max_len, keep=ch[0][2], extra=extra)
     if r.type == "dense":
         from legal_rag.retrievers.dense import DenseRetriever
 
         return DenseRetriever(corpus, r.model, mode=r.mode, max_len=r.max_len, backend=r.backend,
-                              chunk_tag=ch[1] if ch else None)
+                              chunk_tag=ch[0][1] if ch else None, keep=ch[0][2] if ch else None,
+                              extra=[(tag, keep) for _, tag, keep in ch[1:]] if ch else ())
     raise ValueError(r.type)
 
 
