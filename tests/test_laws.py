@@ -1,6 +1,7 @@
 import datetime as dt
 import json
 import zipfile
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -86,7 +87,7 @@ def test_canh_bao_thieu_khoan_ngoai_le_va_du_thao(tmp_path):
 
 
 def test_file_khong_dung_duoc(tmp_path):
-    for name, content, msg in [("a.doc", b"x", "đời cũ"), ("a.txt", "Điều".encode("utf-16-le"), "UTF-8|dấu"), ("a.png", b"x", "không hỗ trợ"),
+    for name, content, msg in [("a.doc", b"<html>", "không phải file Word"), ("a.txt", "Điều".encode("utf-16-le"), "UTF-8|dấu"), ("a.png", b"x", "không hỗ trợ"),
                                ("b.txt", b"Dieu 1. Khong co dau tieng Viet nao ca", "dấu"), ("a.docx", b"x", "hợp lệ")]:
         (tmp_path / name).write_bytes(content)
         with pytest.raises(L.LawError, match=msg):
@@ -209,3 +210,32 @@ def test_tim_thay_luat_moi_khong_thay_luat_cu(tmp_path, monkeypatch):
     small = DN.DenseRetriever(corpus, "m", chunk_tag=ex[0][0], keep=ex[0][1], extra=ex[1:])
     got = Q.QdrantRetriever(corpus, "m", tag, qc=qc, keep=keep, extra=small).search(q, 5)
     assert dict(got) == pytest.approx(dict(want)) and got[0][0] == new
+
+
+def test_pdf_bo_chu_thich_va_so_danh_dau():
+    BODY = "Phần lớn trang giấy là chữ cỡ thường. " * 5  # cỡ chữ phổ biến nhất được coi là chữ chính
+    p1 = [("18.", 14.0), ("6", 9.0), (" Làm sai lệch dữ liệu\n", 14.0), ("xe trên 175 cm", 14.0), ("3", 9.0), (" trở lên.\n", 14.0),
+          ("6", 8.0), (" Khoản này được sửa đổi theo\n", 12.0), ("quy định tại\n", 12.0)]
+    p2 = [(BODY + "\n", 14.0), ("19. Hành vi khác.\n", 14.0), ("Bảng nhỏ trong bài\n", 12.0), ("20. Cuối.\n", 14.0), ("Điều 1 của Luật số 118.\n", 12.0)]
+    pages, dropped = L._drop_notes([p1, p2])
+    assert pages == ["18. Làm sai lệch dữ liệu\nxe trên 175 cm3 trở lên.", f"{BODY}\n19. Hành vi khác.\nBảng nhỏ trong bài\n20. Cuối."] and dropped == 3
+
+
+def test_luat_va_van_ban_hop_nhat_va_file_thieu_phan_cuoi(tmp_path):
+    x, warn = L.draft(txt(tmp_path, TEXT.replace("Số: 168/2024/NĐ-CP", "Luật số: 36/2024/QH15").split("Điều 3.")[0]), effective="2025-01-01")
+    assert x.doc_id == "36/2024/qh15" and any("chỉ là một phần" in w for w in warn)
+    head = "Luật Đường bộ số 35/2024/QH15 ngày 27 tháng 6 năm 2024, có hiệu lực kể từ ngày 01 tháng 01 năm 2025, được\nsửa đổi, bổ sung bởi:\nLuật số 118/2025/QH15;"
+    assert L.draft(txt(tmp_path, TEXT.replace("Số: 168/2024/NĐ-CP", head)))[0].doc_id == "35/2024/qh15"
+
+
+def test_doc_doi_cu_doc_qua_antiword(tmp_path, monkeypatch):
+    f = tmp_path / "luat.doc"
+    f.write_bytes(b"\xd0\xcf\x11\xe0")
+    monkeypatch.setattr(L, "_antiword", lambda: "antiword")
+    monkeypatch.setattr(L.subprocess, "run", lambda *a, **k: SimpleNamespace(returncode=0, stdout=TEXT.encode(), stderr=b""))
+    assert len(L.draft(f)[0].articles) == 3
+    monkeypatch.setattr(L, "_antiword", lambda: None)
+    with pytest.raises(L.LawError, match="cần antiword"):
+        L.read_file(f)
+    docx(tmp_path, "<w:p><w:r><w:t>Điều 1. Mức phạt</w:t></w:r></w:p>").replace(f)  # .docx đặt nhầm đuôi
+    assert L.read_file(f)[0] == ["Điều 1. Mức phạt"]

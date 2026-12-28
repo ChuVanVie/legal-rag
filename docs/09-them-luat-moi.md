@@ -8,8 +8,8 @@ Kho gốc dừng ở năm 2021. Trang này hướng dẫn thêm văn bản mới
 |---|---|
 | Word `.docx` | Được, nên dùng nhất |
 | `.txt` (UTF-8) | Được. Có thể chép chữ từ trang web của văn bản rồi dán vào |
-| PDF có chữ thật | Được, nhưng phải xem lại kỹ hơn |
-| Word đời cũ `.doc` | Mở bằng Word, LibreOffice hoặc Google Docs rồi lưu thành `.docx` |
+| PDF có chữ thật | Được, nhưng phải xem lại kỹ hơn. Chú thích cuối trang và trang ảnh lẻ được bỏ, app sẽ báo |
+| Word đời cũ `.doc` | Được nếu máy có `antiword`, vốn đi kèm Git for Windows. Không có thì mở bằng Google Docs rồi tải xuống dạng `.docx` |
 | PDF scan, ảnh, PDF scan đã OCR | Không. OCR sai một chữ số là sai mức phạt, mà app không tự phát hiện được |
 
 Nguồn nên dùng: [Cơ sở dữ liệu quốc gia về văn bản pháp luật](https://vbpl.vn). Với văn bản đã sửa đổi nhiều lần, hãy tìm **văn bản hợp nhất**.
@@ -62,6 +62,19 @@ uv run python -m legal_rag.laws remove 168/2024/nđ-cp   # phần luật cũ có
 ```bash
 docker compose run --rm setup python -m legal_rag.laws add /app/data/168.docx
 ```
+
+## Đã thử với luật thật
+
+Luật Trật tự, an toàn giao thông đường bộ 36/2024/QH15, bản PDF hợp nhất năm 2026: tách đủ 89 điều. So Điều 1–23 với bản PDF Công báo năm 2024: 16 điều giống hệt,
+7 điều khác đều do luật sửa đổi hoặc dòng "Xem tiếp Công báo", không có lỗi trích chữ. Trang 74 của bản hợp nhất là ảnh nên thiếu khoản 4–7 Điều 89, app có cảnh báo.
+
+Nghị định 168/2024/NĐ-CP, bản `.doc` từ vbpl.vn: tách đủ 55 điều. Thử trong kho tạm, bỏ cả Nghị định 100/2019:
+
+- "Xe máy không đội mũ bảo hiểm" trả lời đúng mức mới, 400.000–600.000 đồng, cho cả người lái và người ngồi sau.
+- "Ô tô vượt đèn đỏ" bị từ chối và có cảnh báo: luật viết là "không chấp hành hiệu lệnh của đèn tín hiệu giao thông" nên tìm trượt.
+- Hỏi về nồng độ cồn khi lái ô tô thì điều đứng đầu là của Nghị định 142/2017 (hàng hải), không phải Nghị định 168.
+
+Khi nhập nghị định này, nhớ kiểm tra tình trạng mới nhất: theo Công báo và báo chí, Nghị định 238/2026 sửa đổi nó từ 15/8/2026, và Nghị định 81/2026 bãi bỏ toàn bộ Nghị định 100/2019 từ 15/5/2026.
 
 ## Cách hoạt động
 

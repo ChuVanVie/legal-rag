@@ -6,7 +6,7 @@
     python -m legal_rag.laws list
     python -m legal_rag.laws remove 168/2024/nđ-cp
 
-Đọc .docx, .txt và PDF có chữ thật. PDF scan bị từ chối: OCR sai một chữ số là sai mức phạt, mà app không tự phát hiện được.
+Đọc .docx, .doc (qua antiword), .txt và PDF có chữ thật. PDF scan bị từ chối: OCR sai một chữ số là sai mức phạt, mà app không tự phát hiện được.
 
 Mỗi văn bản là một file JSON trong data/laws/. Kho gốc trong data/raw/ không bị sửa, nên thí nghiệm cũ vẫn chạy lại ra đúng số cũ;
 chỉ app đọc luật mới. Văn bản chỉ có tác dụng từ ngày hiệu lực (xét lúc bật app), kể cả phần nó bãi bỏ.
@@ -25,6 +25,9 @@ import argparse
 import datetime as dt
 import json
 import re
+import shutil
+import subprocess
+import tempfile
 import unicodedata
 import zipfile
 from dataclasses import dataclass, field, replace
@@ -40,8 +43,10 @@ DRAFT = "file ghi “DỰ THẢO”: có thể chưa phải văn bản được 
 
 _DIEU = re.compile(r"^Điều\s+(\d+)([a-zđ]?)\s*[.:]\s*(.*)$")
 _DIVISION = re.compile(r"^(Phần|Chương|Mục|Tiểu mục)\s+([IVXLC]+|\d+|thứ \w+)\b", re.IGNORECASE)
-_END = re.compile(r"^(Nơi nhận|TM\.|KT\.|PHỤ LỤC|Phụ lục [IVX\d]+\s*$|Luật này (đã )?được Quốc hội)")
-_NUMBER = re.compile(r"Số\s*:\s*(\d+)\s*/\s*(\d{4})\s*/\s*([\wĐđ]+(?:-[\wĐđ]+)*)")
+_END = re.compile(r"^(Nơi nhận|TM\.|KT\.|PHỤ LỤC|Phụ lục [IVX\d]+\s*$|Luật này (đã )?được Quốc hội|\(Xem tiếp Công báo)")
+_NUMBER = re.compile(r"số\s*:\s*(\d+)\s*/\s*(\d{4})\s*/\s*(\w+(?:-\w+)*)", re.IGNORECASE)
+# văn bản hợp nhất mở đầu bằng "Luật ... số 36/2024/QH15 ..., được sửa đổi, bổ sung bởi: ...": lấy số hiệu của văn bản gốc
+_MERGED = re.compile(r"số\s+(\d+)\s*/\s*(\d{4})\s*/\s*(\w+(?:-\w+)*)(?=[^:]*được\s+sửa đổi, bổ sung\s+(?:một số điều\s+)?(?:bởi|theo))", re.IGNORECASE)
 _EFFECTIVE = re.compile(r"có hiệu lực(?: thi hành)?(?: kể)? từ ngày\s+(\d{1,2})\s*(?:tháng|/|-)\s*(\d{1,2})\s*(?:năm|/|-)\s*(\d{4})([^.]*)", re.IGNORECASE)
 _REPEALS = re.compile(r"bãi bỏ|thay thế (cho )?(các |một số )?(luật|nghị định|thông tư|quyết định|điều|khoản|điểm|cụm từ)|hết hiệu lực (thi hành )?(kể )?từ", re.IGNORECASE)
 
@@ -137,7 +142,7 @@ def _reflow(pages: list[list[str]]) -> list[str]:
                 continue
             prev = out[-1] if out else ""
             starts = _DIEU.match(line) or _KHOAN.match(line) or _DIEM.match(line) or _DIVISION.match(line) or _END.match(line) \
-                or line[0] in "-+–“\""
+                or line[0] in "-+–“\"" or re.match(r"\d+[a-zđ]\. ", line)  # khoản chèn thêm, như 18a
             # hết đoạn khi dòng trước đã có dấu kết và dòng này viết hoa; tiêu đề điều không có dấu kết nên chỉ xét chữ hoa
             new = starts or not prev or (line[0].isupper() and (prev[-1] in ".;:”\"" or _DIEU.match(prev) or prev.isupper()))
             if new:
@@ -147,21 +152,107 @@ def _reflow(pages: list[list[str]]) -> list[str]:
     return out
 
 
+def _antiword() -> str | None:
+    """antiword đọc .doc đời cũ. Git for Windows có kèm, nhưng không nằm trong PATH của PowerShell."""
+    if exe := shutil.which("antiword"):
+        return exe
+    if git := shutil.which("git"):
+        exe = Path(git).resolve().parents[1] / "mingw64" / "bin" / "antiword.exe"
+        return str(exe) if exe.exists() else None
+    return None
+
+
+def _read_doc(path: Path) -> tuple[list[str], list[str]]:
+    with path.open("rb") as f:
+        magic = f.read(4)
+    if magic == b"PK\x03\x04":  # nhiều trang đặt đuôi .doc cho file .docx
+        return _read_docx(path)
+    advice = "Mở bằng Google Docs, Word hoặc LibreOffice rồi lưu thành .docx"
+    if magic != b"\xd0\xcf\x11\xe0":
+        raise LawError(f"{path.name} mang đuôi .doc nhưng không phải file Word. {advice}")
+    exe = _antiword()
+    if not exe:
+        raise LawError(f"cần antiword để đọc .doc (có sẵn trong Git for Windows). Hoặc: {advice}")
+    with tempfile.TemporaryDirectory() as d:  # antiword trên Windows không mở được tên file có dấu
+        shutil.copyfile(path, Path(d) / "law.doc")
+        r = subprocess.run([exe, "-m", "UTF-8.txt", "-w", "0", "law.doc"], cwd=d, capture_output=True, timeout=120)
+    text = r.stdout.decode("utf-8", errors="replace")
+    if r.returncode or not text.strip():
+        raise LawError(f"antiword không đọc được {path.name}: {r.stderr.decode(errors='replace').strip()[:200]}. {advice}")
+    bad = text.count("\ufffd")
+    # antiword vẽ bảng bằng dấu |, kể cả bảng "Nơi nhận" và chữ ký ở cuối
+    return [re.sub(r"^[\s|]+|[\s|]+$", "", x) for x in text.splitlines()], [f"{bad} ký tự không đọc được"] if bad else []
+
+
+Run = tuple[str, float]  # (chữ, cỡ chữ)
+
+
+def _runs(page) -> list[Run]:
+    out: list[Run] = []
+    page.extract_text(visitor_text=lambda t, cm, tm, font, size: out.append((t, size * abs(tm[3] or tm[0]) * abs(cm[3] or cm[0]))))
+    return out
+
+
+def _drop_notes(pages: list[list[Run]]) -> tuple[list[str], int]:
+    """Bỏ chú thích cuối trang và số đánh dấu chú thích, dựa vào cỡ chữ. Trả về (chữ từng trang, số dòng chú thích đã bỏ).
+
+    Văn bản hợp nhất có rất nhiều: "18.⁶ Làm gián đoạn" mà giữ số 6 thì thành "18.6", không còn là khoản 18.
+    """
+    count: dict[float, int] = {}
+    for runs in pages:
+        for t, s in runs:
+            count[round(s, 1)] = count.get(round(s, 1), 0) + len(t.strip())
+    body = max(count, key=count.get, default=0)
+    out, dropped, in_note = [], 0, False
+    for runs in pages:
+        lines: list[tuple[str, str, bool]] = []  # (chữ đầy đủ, chữ đã bỏ số đánh dấu, cỡ chữ nhỏ)
+        full, kept, small, total = "", "", 0, 0
+        for t, s in [*runs, ("\n", body)]:
+            for i, part in enumerate(t.split("\n")):
+                if i:
+                    lines.append((full, kept, total > 0 and small > total / 2))
+                    full, kept, small, total = "", "", 0, 0
+                n = len(part.strip())
+                total, small = total + n, small + n * (s < 0.9 * body)
+                full += part
+                # số nhỏ sau đơn vị đo là số mũ (cm3, m2)
+                mark = s < 0.8 * body and re.fullmatch(r"\s*\d{1,3}\s*", part) and not re.search(r"(?<!\w)[cdkm]?m$", kept)
+                kept += "" if mark else part
+        lines = [x for x in lines if x[0].strip()]
+        tail = len(lines)
+        while tail and lines[tail - 1][2]:
+            tail -= 1
+        start = next((i for i in range(tail, len(lines)) if re.match(r"\s*\d{1,3}\s*\D", lines[i][0])), None)
+        if in_note and tail < len(lines):  # chú thích dài chảy từ trang trước sang
+            start = tail
+        in_note = start is not None
+        dropped += len(lines) - start if in_note else 0
+        out.append("\n".join(kept for _, kept, _ in lines[:start]))
+    return out, dropped
+
+
 def _read_pdf(path: Path) -> tuple[list[str], list[str]]:
     from pypdf import PdfReader
     from pypdf.errors import PyPdfError
     try:
         pdf = PdfReader(path)
-        texts = [p.extract_text() or "" for p in pdf.pages]
+        runs = [_runs(p) for p in pdf.pages]
+        images = [_full_page_image(p) for p in pdf.pages]
     except (PyPdfError, OSError) as e:
         raise LawError(f"không đọc được {path.name}: {e}") from e
+    texts = ["".join(t for t, _ in x) for x in runs]
     empty = [i for i, t in enumerate(texts, 1) if len(t.strip()) < 50]
     advice = "Hãy tìm bản Word, hoặc chép chữ từ trang của văn bản vào file .txt"
     if len(empty) > len(texts) / 2:
         raise LawError(f"{path.name} là bản scan: {len(empty)}/{len(texts)} trang không có chữ. App chưa hỗ trợ OCR. {advice}")
-    if sum(map(_full_page_image, pdf.pages)) > len(texts) / 2:
+    if sum(images) > len(texts) / 2:
         raise LawError(f"{path.name} là bản scan có lớp chữ do máy OCR, số tiền và số điều có thể sai. {advice}")
-    warn = [f"trang {', '.join(map(str, empty))} không có chữ, có thể là ảnh"] if empty else []
+    # vài trang lẻ là ảnh (thường là trang ký): chữ OCR của chúng không đáng tin nên bỏ hẳn
+    scans = sorted({*empty, *(i for i, x in enumerate(images, 1) if x)})
+    warn = [f"trang {', '.join(map(str, scans))} trống hoặc là ảnh nên không được nhập, hãy xem trang đó có điều khoản nào không"] if scans else []
+    texts, dropped = _drop_notes([[] if i in scans else x for i, x in enumerate(runs, 1)])
+    if dropped:
+        warn.append(f"đã bỏ {dropped} dòng chữ nhỏ cuối trang vì coi là chú thích")
     return _reflow([_clean(t.split("\n")) for t in texts]), warn
 
 
@@ -186,9 +277,9 @@ def read_file(path: Path) -> tuple[list[str], list[str]]:
         except UnicodeDecodeError as e:
             raise LawError(f"{path.name} không phải UTF-8. Lưu lại với Encoding là UTF-8") from e
     elif kind == ".doc":
-        raise LawError("chưa đọc được .doc đời cũ. Mở bằng Word, LibreOffice hoặc Google Docs rồi lưu thành .docx")
+        lines, warn = _read_doc(path)
     else:
-        raise LawError(f"không hỗ trợ {kind or 'file không có đuôi'}, chỉ nhận .docx, .pdf, .txt")
+        raise LawError(f"không hỗ trợ {kind or 'file không có đuôi'}, chỉ nhận .docx, .doc, .pdf, .txt")
     lines = _clean(lines)
     letters = [c for c in "".join(lines).lower() if c.isalpha()]
     if not letters:
@@ -279,13 +370,15 @@ def draft(path: Path, doc_id: str | None = None, effective: str | None = None) -
     if sum("Sửa đổi, bổ sung" in a["title"] for a in articles) > len(articles) / 2:
         warn.append("đây là văn bản sửa đổi, các điều chỉ ghi phần thay đổi nên đọc riêng rất khó hiểu. Nên nhập văn bản hợp nhất nếu có")
     if not doc_id:
-        m = _NUMBER.search(head)
+        m = _MERGED.search(head) or _NUMBER.search(head)
         if not m:
             raise LawError("không đọc được số hiệu văn bản, hãy ghi rõ, ví dụ --id 168/2024/nđ-cp")
         doc_id = f"{m[1]}/{m[2]}/{m[3]}"
     doc_id = canonical(doc_id)
     if not re.fullmatch(r"\d+/\d{4}/[\w-]+", doc_id):
         raise LawError(f"số hiệu “{doc_id}” sai dạng, cần như 168/2024/nđ-cp")
+    if not any(re.search(r"hiệu lực", a["title"], re.IGNORECASE) for a in articles[-5:]):
+        warn.append(f"không thấy điều “Hiệu lực thi hành” ở cuối, file dừng ở Điều {articles[-1]['no']}: có thể chỉ là một phần của văn bản")
     m = _EFFECTIVE.search("\n".join(a["text"] or a["title"] for a in articles))
     if m and re.search(r"\btrừ\b", m[4]):
         warn.append("có phần hiệu lực vào ngày khác, app chỉ hiểu một ngày cho cả văn bản: “" + m[0].strip()[:200] + "”")
