@@ -24,8 +24,9 @@ rerank, chunking, sinh câu trả lời có trích dẫn, đánh giá và triể
 | [docs/05-nhat-ky-thi-nghiem.md](docs/05-nhat-ky-thi-nghiem.md) | Mẫu ghi thí nghiệm và bảng kết quả (leaderboard) |
 | [docs/06-thuat-ngu.md](docs/06-thuat-ngu.md) | Giải thích thuật ngữ |
 | [docs/07-tong-ket.md](docs/07-tong-ket.md) | Kết quả cuối và các bài học rút ra |
+| [docs/08-tong-hop-du-an.md](docs/08-tong-hop-du-an.md) | **Tổng hợp cả dự án trong 10 phút, nên đọc đầu tiên** |
 
-Thứ tự đọc gợi ý: 01 → 02 → 03 → 04, còn 05 và 06 dùng để tra cứu trong lúc làm.
+Thứ tự đọc gợi ý: 08 để nắm tổng thể, rồi 01 → 02 → 03 → 04, còn 05 và 06 dùng để tra cứu trong lúc làm.
 
 ## Trạng thái
 
