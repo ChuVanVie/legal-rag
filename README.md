@@ -89,6 +89,8 @@ legal-rag/
 │   ├── app.py            # API + trang hỏi đáp (giai đoạn 7)
 │   ├── setup.py          # chuẩn bị dữ liệu, embedding, model cho máy mới
 │   ├── laws.py           # thêm luật mới, bỏ phần hết hiệu lực
+│   ├── everyday.py       # đổi cách nói đời thường sang từ của luật khi tìm
+│   ├── subject.py        # bỏ điều luật dành cho loại xe khác
 │   ├── scope.py          # văn bản quy định gì, áp dụng cho ai
 │   ├── finetune.py       # fine-tune e5-small trên train bằng CPU
 │   ├── trace.py          # ghi lại từng câu hỏi của app

@@ -871,3 +871,14 @@ G5 đã được dùng để đề xuất thứ tự đảo nên số của nó 
   | Train | 9/1.926 | .889, giữ nguyên | .759 lên .815 |
 
   Không câu nào trên dev và train bị bỏ mất đáp án. Bộ đời thường giữ kín ở G11: R@1 từ 14 lên 16/22, R@5 giữ 21/22 (bộ này đã xem ở G11 nên không còn độc lập). Không chạy test.
+- **Hỏi model thật, 5 câu trên kho gốc** (Claude đối chiếu với luật):
+
+  | Câu hỏi | Kết quả |
+  |---|---|
+  | Xe máy không đội mũ bảo hiểm | Đúng: 200.000–300.000 đồng, cả người lái và người được chở |
+  | Ô tô vượt đèn đỏ | Đúng: 3–5 triệu, không còn lẫn mức ở đường ngang như G11 |
+  | Uống rượu bia lái xe máy | Hết bị từ chối, nhưng **thiếu mức cao nhất** (6–8 triệu) |
+  | Say rượu lái xe hơi | **Hỏng:** Điều 5 đứng hạng 1 nhưng model lại dẫn luật hình sự và mức phạt lái tàu |
+  | Xe máy chở 3 người | Lửng lơ: hiểu là chở theo 3 người (400.000–600.000 đồng), trong khi dân hay nói "chở 3" là 3 người trên xe (200.000–300.000 đồng) |
+
+- **Kết luận:** giữ bước lọc vì tìm kiếm tốt hơn rõ, nhưng 5 câu quá ít để nói câu trả lời tốt hơn. Câu có nhiều mức phạt như nồng độ cồn vẫn là điểm yếu của model nhỏ.

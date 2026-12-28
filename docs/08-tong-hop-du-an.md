@@ -88,6 +88,11 @@ Dự án đã thử 26 cấu hình trên dev. Test chỉ dành cho cấu hình �
 
 Fine-tune mất 42 phút trên CPU thường, cộng khoảng 3 giờ để tính lại vector cho cả kho.
 
+App còn có hai bước thêm sau, **chưa đo trên test** nên bảng trên không tính:
+
+- **Hiểu cách nói đời thường** ("vượt đèn đỏ", "bằng lái"): trên 22 câu tự viết, số câu có đáp án trong top 5 tăng từ 13 lên 21 (G11).
+- **Bỏ điều luật dành cho loại xe khác:** trên 44 câu dev bị ảnh hưởng, MRR@10 tăng từ .881 lên .955, R@5 giữ nguyên (G12).
+
 ## 6. Chất lượng câu trả lời
 
 > Các số ở mục này do Claude đọc và chấm trên ít câu, **chưa có người kiểm lại**. Chỉ nên dùng để tham khảo.
@@ -101,11 +106,12 @@ Fine-tune mất 42 phút trên CPU thường, cộng khoảng 3 giờ để tín
 
 Các số này đo trước lần siết bước kiểm đoạn chép ngày 2026-12-28. Riêng 30 câu mới dùng cấu hình tìm kiếm chính thức (E39), các số còn lại đo với E37.
 
-Ba kiểu lỗi còn lại:
+Bốn kiểu lỗi còn lại:
 
 - **Luật có thật nhưng sai đối tượng.** Hỏi về người lao động nói chung, model lấy nghị định về người giúp việc gia đình. Đây là lỗi nguy hiểm nhất, vì câu trả lời trông vẫn có căn cứ.
 - **Từ chối dù đã tìm được đáp án.** Xảy ra ở 4/28 câu, một câu đã sửa. Ba câu còn lại do model đọc chưa tốt.
 - **Chọn nhầm khoản.** Hỏi mức phạt khi *không có* giấy chứng nhận, model lấy mức của giấy *hết hiệu lực*.
+- **Liệt kê thiếu mức phạt.** Hỏi rượu bia khi lái xe máy, model nêu đúng hai mức nhưng bỏ sót mức cao nhất. Hỏi về ô tô thì model lạc sang luật hình sự.
 
 App giảm rủi ro bằng cách hiện luật gốc cạnh câu trả lời, và cảnh báo khi điểm tìm kiếm thấp. Trên dev, cảnh báo bắt được 23 trong 34 câu tìm trượt, và hiện ở 19% số câu.
 
