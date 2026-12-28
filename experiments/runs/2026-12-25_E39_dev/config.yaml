@@ -1,0 +1,40 @@
+id: E39
+name: E37 với dense đã fine-tune trên train (e5-small, 2 lượt)
+hypothesis: e5-small chưa từng học văn bản luật tiếng Việt; dạy bằng cặp câu hỏi -
+  điều luật của train thì dense tìm trúng hơn và kéo hybrid lên. Giữ nguyên trọng
+  số của E37.
+compare_to: E37
+drop_aliases: true
+retriever:
+  type: hybrid
+  components:
+  - type: bm25
+    tokenizer: pyvi
+    k1: 0.6
+    b: 0.9
+    stopword_df: null
+    strip_query: false
+    use_chunks: true
+  - type: dense
+    model: local/e5-small-ft-ep2
+    mode: truncate
+    max_len: 512
+    backend: numpy
+    use_chunks: true
+  method: weighted
+  depth: 100
+  k_rrf: 60
+  weights:
+  - 0.4
+  - 0.6
+  norm: zscore
+chunking:
+  strategy: khoan
+  header: doc_title
+  max_words: 300
+  split_over: 200
+  size: 200
+  overlap: 50
+latency_n: null
+split: dev
+data_revision: 12d76d4d04b94ceada970fcfbe7fec20bfa97389

@@ -70,6 +70,14 @@ def test_search_trang_chu_va_kiem_dau_vao(make):
         assert c.get("/health", headers={"host": "evil.example"}).status_code == 400
 
 
+def test_chua_co_model_fine_tune_thi_dung_e37(tmp_path):
+    assert APP.pick_retrieval(tmp_path)[0].stem == "E37"
+    f = tmp_path / "e5-small-ft-ep2" / "model.safetensors"
+    f.parent.mkdir()
+    f.write_bytes(b"")
+    assert APP.pick_retrieval(tmp_path)[0].stem == "E39"
+
+
 def test_canh_bao_khi_diem_tim_thap(make, monkeypatch):
     a, _, c = make()
     with c:

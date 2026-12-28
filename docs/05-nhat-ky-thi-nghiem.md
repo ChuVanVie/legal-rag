@@ -34,6 +34,7 @@ Dev có 482 câu. Mọi thí nghiệm dùng corpus đã bỏ alias (60.935 đi�
 | **E36** | 2026-12-22 | 4 | **Hybrid 0.5/0.5, BM25 và dense đều theo khoản** | .712 | **.900** | .941 | .975 | .803 | .835 | 46 | E34 | +1.9 | ✓ p=.033 |
 | **E37** | 2026-12-22 | 4 | **E36 với trọng số BM25/dense 0.4/0.6 (dò trên train)** | .705 | **.902** | .947 | .975 | .802 | .835 | 51 | E36 | +0.1 | ✗ p=1.0 |
 | E38 | 2026-12-22 | 4 | E37 + rerank top 10 (cách chấm như E27) | .715 | .915 | .947 | .975 | .807 | .838 | 3.843 | E37 | +1.3 | ✗ p=.25 |
+| **E39** | 2026-12-25 | 6 | **E37 với e5-small fine-tune trên train (2 lượt)** | .737 | **.925** | .955 | .986 | .828 | .857 | 49 | E37 | +2.4 | ✓ p=.049 |
 
 \* Hybrid chạy thử sớm ở giai đoạn 2 vì code đã sẵn. Giai đoạn 3 sẽ dò trọng số và đo đầy đủ.
 Độ trễ của dense đo từng câu một (encode câu hỏi cộng tìm kiếm) trên CPU. Số p50 của E22 (41 ms) bị nhiễu do máy bận nên ghi ≈30.
@@ -66,6 +67,8 @@ Test có 788 câu.
 | G5-đảo | 2026-12-24 | E37 | như G3-v3, cùng 20 câu thường, hạng 1 đứng cuối | 5 | 18/18 khi nguồn có đáp án; 18/20 tính chung | chưa chấm | chưa chấm | chưa đo | 2.855 | 470 | 0 đồng | 135 |
 | G6-xuôi | 2026-12-24 | E37 | như G3-v3, câu mới (`--skip 90`) | 5 | 16/18 khi nguồn có đáp án; 16/20 tính chung (1 câu hết token) | chưa chấm | chưa chấm | 8/15 | 2.553 | 577 | 0 đồng | 145 |
 | **G6-đảo** | 2026-12-24 | E37 | **cấu hình chọn: v3, k = 5, hạng 1 đứng cuối**, cùng các câu với G6-xuôi | 5 | 18/18; 18/20 | chưa chấm | chưa chấm | 7/15 | 2.553 | 532 | 0 đồng | 140 |
+| G9-E37 | 2026-12-28 | E37 | như G6-đảo, câu mới (`--skip 130`) | 5 | 22/26 khi nguồn có đáp án; 22/30 tính chung (2 câu hết token) | chưa chấm | chưa chấm | chưa đo | 2.390 | 678 | 0 đồng | 169 |
+| **G9-E39** | 2026-12-26 | **E39** | như G6-đảo, cùng các câu với G9-E37; **cấu hình app đang dùng** | 5 | 23/28; 23/30 | chưa chấm | chưa chấm | chưa đo | 2.288 | 584 | 0 đồng | 150 |
 
 ---
 
@@ -747,3 +750,75 @@ G5 đã được dùng để đề xuất thứ tự đảo nên số của nó 
      Kho thu nhỏ lấy từ top 10 của hai hệ gốc nên có lợi cho model mới; nó chỉ dùng để sàng, không phải kết quả.
   2. E39 = E37 thay dense bằng model mới, **giữ nguyên trọng số 0,4/0,6**. Chạy dev một lần. Nhận nếu R@5 tăng và p < .05. Tăng mà p ≥ .05 thì ghi lại, app vẫn dùng E37.
   3. Không đụng tới test. Điểm trên train không còn dùng để dò được nữa, vì model đã học các câu đó.
+- **Bước 1, sàng trên 289 câu kiểm tra** (chỉ dense, kho thu nhỏ; học 3 lượt mất 42 phút):
+
+  | | R@1 | R@5 | R@10 | MRR@10 |
+  |---|---|---|---|---|
+  | e5 gốc | .607 | .856 | .886 | .721 |
+  | lượt 1 | .689 | .870 | .934 | .774 |
+  | **lượt 2 (chọn)** | .721 | .898 | .939 | **.805** |
+  | lượt 3 | .708 | **.907** | .939 | .797 |
+
+  Lượt 2 hơn e5 gốc ở R@5 (p = .04) và MRR@10 (p < .001). Lượt 2 và 3 không khác nhau rõ (p = .25 và .14); chọn lượt 2 theo quy tắc MRR@10 đã ghi. Đủ điều kiện embed lại toàn bộ.
+- **Bước 2, dev với đủ 60.935 điều** (chạy một lần):
+
+  | | R@1 | R@5 | R@10 | MRR@10 | Không có đáp án nào trong top 5 |
+  |---|---|---|---|---|---|
+  | E37 | .705 | .902 | .947 | .802 | 46/482 |
+  | **E39** | .737 | **.925** | .955 | **.828** | **34/482** |
+
+  R@5 tăng 2,4 điểm, thắng 22 câu, thua 10 câu, p = .049. Con số này sát mức .05 nên đã tính lại với 400.000 lần hoán đổi: p = .042, khoảng tin cậy 95% từ +0,3 đến +4,7 điểm.
+  MRR@10 tăng có ý nghĩa (p = .013), R@1 thì chưa (p = .07).
+- **Kết luận:** đạt quy tắc đã ghi, app chuyển sang E39. Hướng cải thiện khá chắc, độ lớn thì chưa: có thể chỉ hơn một chút.
+- **Phần tăng ở hybrid nhỏ hơn ở dense riêng**, đúng như dự đoán: BM25 đã cứu sẵn nhiều câu mà dense gốc bỏ lỡ, và bước sàng dùng kho thu nhỏ có lợi cho model mới.
+- **Ngưỡng cảnh báo (G8) chọn lại:** điểm trên các câu đã học không dùng được nữa, nên lấy mức gắn cờ 20% trên 289 câu kiểm tra, ra **3,30**. Trên dev: gắn cờ 19,1%, bắt 23/34 câu trượt;
+  25% câu bị cờ trượt thật, câu không bị cờ là 2,8%.
+- **Chưa làm:** chưa chạy test cho E39, nên số test trong tổng kết vẫn là của E37. Chưa dò lại trọng số BM25/dense. Các số đo câu trả lời ở M3 cũng đo với E37.
+- **Chi phí:** học 42 phút, embed lại khoảng 3 giờ, đều bằng CPU. Model (449 MB) và embedding không nằm trong git; máy chưa có thì app tự dùng E37.
+  Tạo lại trên máy khác, sau khi `legal_rag.setup` đã chạy xong: `python -m legal_rag.finetune pairs`, rồi `train --epochs 3`, rồi chạy lại `legal_rag.setup`.
+
+### G9 — Tìm tốt hơn thì có trả lời tốt hơn không?
+- **Vì sao phải hỏi:** sau khi app chuyển sang E39, câu mẫu "Đặt máy tuốt lúa trên đường bộ bị phạt bao nhiêu?" bị từ chối, dù Điều 12 vẫn đứng hạng 1. Model chép tiêu đề của 4 nguồn không liên quan
+  (`matches = false`), chạm giới hạn 4 đoạn chép trước khi tới Điều 12 ở cuối. Với E37 câu này trả lời đúng. E39 đổi danh sách 5 điều ở 416/482 câu dev, nên R@5 cao hơn chưa đủ để kết luận.
+- **Cách làm:** cùng 30 câu dev chưa dùng (`--skip 130 --n 30 --refusal 0`), cùng model, prompt và k, chỉ đổi retrieval E37 / E39. Trộn hai bản rồi đọc không biết bản nào là của cấu hình nào,
+  đánh dấu câu trả lời dùng được hay hỏng theo định nghĩa ở G6; từ chối khi nguồn có đáp án là hỏng.
+- **Quy tắc, ghi trước khi chạy:** E39 có số câu dùng được không thấp hơn E37 thì giữ E39. Thấp hơn thì app quay lại E37 cho tới khi sửa được bước đọc. 30 câu chỉ đủ phát hiện chênh lệch lớn.
+- **Kết quả** (Claude đọc và lưu điểm trước khi mở khóa tên bản, chưa có người chấm):
+
+  | | E37 | E39 |
+  |---|---|---|
+  | **Dùng được trên 30 câu** | 23 | **25** |
+  | Nguồn có đáp án | 26 | 28 |
+  | Từ chối dù nguồn có đáp án | 1 | 4 |
+  | Hết token, không ra câu trả lời | 2 | 0 |
+
+- **Giữ E39 theo quy tắc đã ghi**, nhưng coi như **hòa**: chỉ E37 hỏng ở 4 câu, chỉ E39 hỏng ở 2 câu (sign test p = .69).
+  Ba câu hỏng của E37 là lửng lơ (đèn soi biển số chỉ nêu mức của xe máy, tin nhắn rác, kinh phí viện trợ). Nếu coi cả ba là dùng được thì E37 thắng 26 so với 25, tức kết luận đảo chiều.
+  E39 có 2 câu từ chối đúng vì nguồn không có đáp án (hội đồng vắc xin, đổi bằng lái), được tính là dùng được; nếu không tính thì hai bên bằng nhau, 23.
+- **Tìm tốt hơn không tự thành trả lời tốt hơn:** E39 đưa đáp án vào nguồn thêm 2 câu, nhưng model lại từ chối nhầm nhiều hơn 3 câu (trách nhiệm nhà trường, hầm xe khách, hội đồng vắc xin). Nghẽn giờ nằm ở bước đọc.
+- **Cả hai cùng sai:** phạt kiểm định khi không có giấy chứng nhận. Model lấy mức 130–150 triệu của giấy *hết hiệu lực*, mức đúng là 50–75 triệu ở khoản 5.
+- **App:** câu mẫu máy tuốt lúa bị từ chối với E39, nên thay bằng câu về di chúc miệng (cả hai cấu hình đều trả lời đúng ở G9). Đây là đổi câu trình diễn, **chưa** sửa lỗi.
+- **Bước tiếp theo:** giảm từ chối nhầm (G10).
+
+### G10 — Giảm từ chối nhầm: sửa bước kiểm đoạn chép, bỏ một ý tưởng
+- **Nguyên nhân thật của 4 câu E39 từ chối nhầm ở G9:** không câu nào do giới hạn 4 đoạn chép như đã đoán (chỉ câu máy tuốt lúa bị vậy). Một câu (hầm xe) chép đúng luật nhưng gõ "de)" thay cho "e)",
+  nên bước kiểm đoạn chép coi là bịa. Ba câu còn lại có chép từ đúng điều luật nhưng model đánh dấu "không khớp".
+- **Bước kiểm đoạn chép có hai lỗi ngược chiều nhau:**
+  - *Báo sai oan:* chép đúng từng chữ nhưng gõ nhầm ký hiệu điểm, hoặc chép tên điều rồi nhảy thẳng tới khoản 2, đều bị coi là bịa.
+  - *Bỏ lọt:* chỉ cần một đoạn hợp lệ là câu trả lời được hiện, kể cả khi có đoạn khác bịa. Câu "xe máy không có bộ phận giảm thanh" có một đoạn ghép mức 300.000–400.000 đồng của khoản 2
+    với hành vi ở khoản 1. Bản sửa đầu tiên (chỉ bỏ qua ký hiệu) đã làm câu này hiện ra với hai mức phạt; đọc lại từng câu bị đổi mới thấy.
+- **Đã sửa:** kiểm theo cấu trúc khoản: từng dòng phải trùng từng chữ (trừ ký hiệu), và hành vi phải thuộc đúng khoản có mức phạt đã chép. Siết quy tắc trả lời: **mọi** đoạn dùng để trả lời đều phải có thật, nếu không thì từ chối.
+- **Tính lại trên các câu đã lưu của prompt v3** (504 đoạn, 8 lần chạy, không gọi lại model): 35 đoạn từ sai thành đúng, 0 đoạn từ đúng thành sai, cả hai lần ghép nhầm mức phạt đều bị bắt.
+  Ba câu đổi kết quả: hai câu từ từ chối thành trả lời đúng văn bản (hầm xe; văn bản về đào tạo khởi sự kinh doanh), một câu từ trả lời thành từ chối dù nội dung đúng (thu hồi tài liệu mật, model chép thiếu hai chữ).
+  Với G9: E39 từ 25 lên 26/30, E37 từ 23 xuống 22/30. Các bảng ở trên giữ số cũ, đo trước khi sửa. Đây là các câu đã dùng để sửa lỗi nên chưa phải số đo độc lập.
+- **Đã thử và bỏ:** khi v3 từ chối thì hỏi lại một lần, chỉ đưa 2 điều hạng cao nhất. Thử trên 17 câu từng bị từ chối (đã đọc, chỉ để thiết kế; Claude đọc). Câu hầm xe đã được sửa bằng code nên không cần hỏi lại. 16 câu còn lại:
+
+  | | Số câu |
+  |---|---|
+  | Từ chối nhầm thành trả lời đúng | 1 (máy tuốt lúa) |
+  | Từ chối thành trả lời lạc đề | 4 (xe thô sơ lấy mức phạt xe máy, hai câu hội đồng vắc xin, trách nhiệm nhà trường) |
+  | Vẫn từ chối | 11 |
+
+  Thêm một câu đúng mà mất bốn câu thì không đáng: với pháp luật, trả lời sai nguy hiểm hơn từ chối. Mỗi lần từ chối còn phải chờ lâu hơn. Không chạy kiểm trên câu mới.
+- **Bài học:** đọc từng ca trước khi sửa. Nếu nới giới hạn 4 đoạn theo phỏng đoán ở G9 thì mất vài giờ mà không sửa được câu nào trong 4 câu.
+- **Bước tiếp theo:** ba câu còn lại là do model đọc chưa tốt; muốn hơn thì phải thử model mạnh hơn, không phải thêm mẹo ở prompt.

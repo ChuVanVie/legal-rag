@@ -237,6 +237,43 @@ def _norm(s: str) -> str:
     return " ".join(re.findall(r"\w+", s.casefold()))
 
 
+MARK = r"(?:\d{1,2}|[a-zđ]{1,2})[.)]\s+"  # ký hiệu khoản, điểm ở đầu dòng: "3. ", "đ) "
+
+
+def quote_in_source(quote: str, source: str) -> bool:
+    """Đoạn chép có thật trong nguồn không. Từng dòng phải trùng từng chữ, trừ ký hiệu khoản, điểm (model hay gõ sai).
+    Được bỏ bớt dòng ở giữa, nhưng các dòng đi sau dòng dẫn của một khoản phải thuộc đúng khoản đó:
+    ghép mức phạt của khoản này với hành vi của khoản khác là sai."""
+    bare = lambda s: _norm(re.sub(rf"^\s*{MARK}", "", s))  # noqa: E731
+    has = lambda part, whole: f" {part} " in f" {whole} "  # noqa: E731  # trùng trọn từ
+    if not bare(quote):
+        return False
+    if has(_norm(quote), _norm(source)):  # chép liền một mạch
+        return True
+    blocks: list[list[str]] = [[]]  # blocks[0]: tên điều và phần trước khoản 1
+    for line in source.split("\n"):
+        if re.match(r"\s*\d{1,2}\.\s", line):
+            blocks.append([])
+        blocks[-1].append(line)
+    texts = [(_norm("\n".join(b)), " ".join(map(bare, b))) for b in blocks]
+    leads = [bare(b[0]) if b else "" for b in blocks]
+    lines = [x for x in re.split(r"\n|\.\.\.|…", re.sub(r"\[[^\]\n]*(?:…|\.\.\.)[^\]\n]*\]", "\n", quote)) if _norm(x)]
+    now: set[int] = set()  # các khoản có thể đang được chép
+    for x in lines:
+        n, m = _norm(x), bare(x)
+        at = {i for i, (full, plain) in enumerate(texts) if has(n, full) or (m and has(m, plain))}
+        if not at:
+            return False
+        lead = {i for i in at if i and (has(m, leads[i]) or (leads[i] and m.startswith(leads[i])))}
+        if lead:
+            now = lead
+        elif at != {0} and now:
+            now &= at
+            if not now:
+                return False
+    return bool(lines)
+
+
 def generate_v2(client: CachedClient, query: str, articles: list[D.Article], max_words: int = 1200) -> Generated:
     """Model chép bằng chứng trước, trả lời sau. Code kiểm từng đoạn chép có thật trong nguồn không,
     và thay số nguồn [1] bằng tên điều luật nên phần căn cứ không thể ghi nhầm số điều."""
@@ -247,26 +284,22 @@ def generate_v2(client: CachedClient, query: str, articles: list[D.Article], max
 
 def generate_v3(client: CachedClient, query: str, articles: list[D.Article], max_words: int = 1200) -> Generated:
     """Như v2, thêm bước đối chiếu đối tượng cho từng đoạn chép. Có trả lời hay không do code quyết định:
-    phải còn ít nhất một đoạn vừa khớp vừa có thật trong nguồn, nếu không thì từ chối, kể cả khi model
-    vẫn viết câu trả lời. Model tự viết "không tìm thấy" cũng tính là từ chối."""
+    phải có đoạn khớp, và mọi đoạn khớp đều có thật trong nguồn, nếu không thì từ chối, kể cả khi model
+    vẫn viết câu trả lời (một đoạn bịa là đủ để câu trả lời nêu sai mức phạt, docs/05 mục G10). Model tự viết "không tìm thấy" cũng tính là từ chối."""
     row = client.ask(SYSTEM_V3, build_prompt(query, articles, max_words, fit_diem), AnswerV3)
     if row["output"] is None:
         return _from_quotes(row, {"quotes": [], "found": False, "answer": ""}, query, articles, max_words)
     g = _from_quotes(row, row["output"] | {"found": True}, query, articles, max_words)
-    if _norm(g.answer).startswith(_norm(REFUSAL)) or not any(q["matches"] and q["valid"] for q in g.quotes):
+    used = [q["valid"] for q in g.quotes if q["matches"]]
+    if _norm(g.answer).startswith(_norm(REFUSAL)) or not used or not all(used):
         g.found, g.answer, g.cited, g.invalid_citations = False, REFUSAL, [], 0
     return g
 
 
 def _from_quotes(row: dict, o: dict, query: str, articles: list[D.Article], max_words: int) -> Generated:
-    shown = [_norm(f"{a.title} {fit_diem(a, query, max_words)}") for a in articles]
+    shown = [f"{a.title}\n{fit_diem(a, query, max_words)}" for a in articles]
     ok = lambda n: 1 <= n <= len(articles)  # noqa: E731
-
-    def valid(q: dict) -> bool:  # model hay nối dòng mức phạt với điểm bằng dấu "...": kiểm từng mảnh
-        parts = [p for p in map(_norm, re.split(r"\.\.\.|…", q["text"])) if p]
-        return ok(q["source"]) and bool(parts) and all(p in shown[q["source"] - 1] for p in parts)
-
-    quotes = [q | {"valid": valid(q)} for q in o["quotes"]]
+    quotes = [q | {"valid": ok(q["source"]) and quote_in_source(q["text"], shown[q["source"] - 1])} for q in o["quotes"]]
     inline = [int(n) for g in re.findall(r"\[(\d+(?:\s*,\s*\d+)*)\]", o["answer"]) for n in g.split(",")]
     nums = list(dict.fromkeys(inline + [q["source"] for q in quotes if q.get("matches", True)])) if o["found"] else []
 
