@@ -67,6 +67,8 @@ Test có 788 câu.
 | G5-đảo | 2026-12-24 | E37 | như G3-v3, cùng 20 câu thường, hạng 1 đứng cuối | 5 | 18/18 khi nguồn có đáp án; 18/20 tính chung | chưa chấm | chưa chấm | chưa đo | 2.855 | 470 | 0 đồng | 135 |
 | G6-xuôi | 2026-12-24 | E37 | như G3-v3, câu mới (`--skip 90`) | 5 | 16/18 khi nguồn có đáp án; 16/20 tính chung (1 câu hết token) | chưa chấm | chưa chấm | 8/15 | 2.553 | 577 | 0 đồng | 145 |
 | **G6-đảo** | 2026-12-24 | E37 | **cấu hình chọn: v3, k = 5, hạng 1 đứng cuối**, cùng các câu với G6-xuôi | 5 | 18/18; 18/20 | chưa chấm | chưa chấm | 7/15 | 2.553 | 532 | 0 đồng | 140 |
+| G9-E37 | 2026-12-28 | E37 | như G6-đảo, câu mới (`--skip 130`) | 5 | 22/26 khi nguồn có đáp án; 22/30 tính chung (2 câu hết token) | chưa chấm | chưa chấm | chưa đo | 2.390 | 678 | 0 đồng | 169 |
+| **G9-E39** | 2026-12-26 | **E39** | như G6-đảo, cùng các câu với G9-E37; **cấu hình app đang dùng** | 5 | 23/28; 23/30 | chưa chấm | chưa chấm | chưa đo | 2.288 | 584 | 0 đồng | 150 |
 
 ---
 
@@ -781,3 +783,19 @@ G5 đã được dùng để đề xuất thứ tự đảo nên số của nó 
 - **Cách làm:** cùng 30 câu dev chưa dùng (`--skip 130 --n 30 --refusal 0`), cùng model, prompt và k, chỉ đổi retrieval E37 / E39. Trộn hai bản rồi đọc không biết bản nào là của cấu hình nào,
   đánh dấu câu trả lời dùng được hay hỏng theo định nghĩa ở G6; từ chối khi nguồn có đáp án là hỏng.
 - **Quy tắc, ghi trước khi chạy:** E39 có số câu dùng được không thấp hơn E37 thì giữ E39. Thấp hơn thì app quay lại E37 cho tới khi sửa được bước đọc. 30 câu chỉ đủ phát hiện chênh lệch lớn.
+- **Kết quả** (Claude đọc và lưu điểm trước khi mở khóa tên bản, chưa có người chấm):
+
+  | | E37 | E39 |
+  |---|---|---|
+  | **Dùng được trên 30 câu** | 23 | **25** |
+  | Nguồn có đáp án | 26 | 28 |
+  | Từ chối dù nguồn có đáp án | 1 | 4 |
+  | Hết token, không ra câu trả lời | 2 | 0 |
+
+- **Giữ E39 theo quy tắc đã ghi**, nhưng coi như **hòa**: chỉ E37 hỏng ở 4 câu, chỉ E39 hỏng ở 2 câu (sign test p = .69).
+  Ba câu hỏng của E37 là lửng lơ (đèn soi biển số chỉ nêu mức của xe máy, tin nhắn rác, kinh phí viện trợ). Nếu coi cả ba là dùng được thì E37 thắng 26 so với 25, tức kết luận đảo chiều.
+  E39 có 2 câu từ chối đúng vì nguồn không có đáp án (hội đồng vắc xin, đổi bằng lái), được tính là dùng được; nếu không tính thì hai bên bằng nhau, 23.
+- **Tìm tốt hơn không tự thành trả lời tốt hơn:** E39 đưa đáp án vào nguồn thêm 2 câu, nhưng model lại từ chối nhầm nhiều hơn 3 câu (trách nhiệm nhà trường, hầm xe khách, hội đồng vắc xin). Nghẽn giờ nằm ở bước đọc.
+- **Cả hai cùng sai:** phạt kiểm định khi không có giấy chứng nhận. Model lấy mức 130–150 triệu của giấy *hết hiệu lực*, mức đúng là 50–75 triệu ở khoản 5.
+- **App:** câu mẫu máy tuốt lúa bị từ chối với E39, nên thay bằng câu về di chúc miệng (cả hai cấu hình đều trả lời đúng ở G9). Đây là đổi câu trình diễn, **chưa** sửa lỗi.
+- **Bước tiếp theo:** sửa giới hạn 4 đoạn chép để model không dùng hết vào nguồn không liên quan; cần ghi quy tắc riêng và kiểm trên câu mới.

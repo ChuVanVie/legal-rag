@@ -15,10 +15,11 @@ Tìm đúng điều luật, đo trên 788 câu test. Mỗi cấu hình chỉ ch�
 | **Chia theo khoản, bỏ rerank** | **E37** | **.918** | **.769** | **41 ms** |
 
 App hiện dùng **E39**: E37 với e5-small đã fine-tune trên train. Trên dev, R@5 tăng từ .902 lên .925 (p = .049) và MRR@10 từ .802 lên .828. Chưa chạy test cho cấu hình này.
+Về câu trả lời thì hai cấu hình gần như hòa: đọc mù 30 câu dev, E39 có 25 câu dùng được, E37 có 23, và E39 từ chối nhầm nhiều hơn (G9).
 
 Trả lời bằng Gemma 4 E4B 4-bit trên CPU, 55 ca trên dev, đo khi còn dùng E37 (Claude đọc, chưa có người chấm):
 
-- Khi 5 điều tìm được có đáp án: 36/36 câu trả lời dùng được.
+- Khi 5 điều tìm được có đáp án: 36/36 câu trả lời dùng được. Trên 30 câu mới ở G9 thì **kém hơn**: 23/26 với E37, 23/28 với E39.
 - Khi không có đáp án: 9/19 từ chối, 5/19 vẫn đúng nhờ điều luật khác, **5/19 hỏng**.
 - Không thấy bịa điều luật hay số tiền.
 - Mỗi câu mất 143 giây (p50), 239 giây (p95), 0 đồng tiền API.
@@ -51,6 +52,7 @@ Trả lời bằng Gemma 4 E4B 4-bit trên CPU, 55 ca trên dev, đo khi còn d�
 
 ## Nên làm tiếp
 
-1. **Giảm tiếp số câu tìm trượt:** còn 7% câu dev (34/482) không có đáp án nào trong top 5, và đó là nơi câu trả lời hỏng. App cảnh báo được 23 trong 34 câu này.
+1. **Giảm tiếp số câu tìm trượt:** còn 7% câu dev (34/482) không có đáp án nào trong top 5. App cảnh báo được 23 trong 34 câu này.
    Trước đó nên chạy test một lần cho E39 để có số so được với bảng trên.
-2. **Model nhanh hơn:** GPU hoặc API. Tốc độ hiện tại chỉ hợp để trình diễn với câu đã chạy trước.
+2. **Bớt từ chối nhầm:** ở G9, E39 từ chối 4/28 câu dù nguồn có đáp án. Một nguyên nhân đã thấy là model dùng hết 4 đoạn chép cho nguồn không liên quan.
+3. **Model nhanh hơn:** GPU hoặc API. Tốc độ hiện tại chỉ hợp để trình diễn với câu đã chạy trước.

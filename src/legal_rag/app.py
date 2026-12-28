@@ -54,7 +54,7 @@ MODEL, K, MAX_WORDS = "gemma-4-e4b-q4", 5, 400  # MAX_WORDS và prompt v3: xem P
 STATIC = Path(__file__).parent / "static"
 EXAMPLES = [
     "Xe máy không đội mũ bảo hiểm bị phạt bao nhiêu?",
-    "Đặt máy tuốt lúa trên đường bộ bị phạt bao nhiêu?",
+    "Hiệu lực pháp lý của di chúc miệng khi người lập di chúc phục hồi sức khỏe?",
     "Thủ đô của nước Pháp là thành phố nào?",
     "Gói thầu mua sắm hàng hóa 14 tỷ có được xem là gói thầu có quy mô nhỏ hay không?",
 ]
