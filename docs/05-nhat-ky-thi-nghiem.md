@@ -52,6 +52,7 @@ Test có 788 câu.
 | T2-nhanh | 2026-12-22 | **E24** (chốt giai đoạn 3, nhanh) | .596 | **.891** | .931 | .977 | .721 | .772 | So với T1: +10.2 R@5, p=.0001 (thắng 85, thua 5) |
 | **T3** | 2026-12-22 | **E37** (chốt giai đoạn 4) | .662 | **.918** | .948 | .981 | .769 | .813 | So với T2-nhanh: +2.7 R@5, p=.003 (thắng 36, thua 14) |
 | T3-rerank | 2026-12-22 | E38 (E37 + rerank top 10) | .641 | .923 | .948 | .981 | .761 | .807 | So với T3: +0.5 R@5, p=.58 (thắng 17, thua 13); MRR −0.9, p=.39 |
+| **T4** | 2026-12-28 | **E39** (E37 + e5-small fine-tune, app đang dùng) | **.709** | **.926** | .957 | .984 | **.801** | .839 | So với T3: +0.9 R@5, p=.38 (thắng 27, thua 20); MRR +3.2, p<.001 |
 
 ## Bảng kết quả sinh câu trả lời (giai đoạn 5) — tập DEV
 
@@ -61,7 +62,7 @@ Test có 788 câu.
 | G2-v1 | 2026-12-23 | E37 | như G1, câu mới (`--skip 30`) | 5 | 17/19 khi nguồn có đáp án; 17/20 tính chung | chưa chấm | chưa chấm | **7/10** | 4.046 | 220 | 0 đồng | 133 |
 | G2-v2 | 2026-12-23 | E37 | prompt v2, 400 âm tiết mỗi điều, cùng các câu với G2-v1 | 5 | 17/19; 17/20 (2 câu hết token) | chưa chấm | chưa chấm | **1/10** | 2.610 | 550 | 0 đồng | 128 |
 | G3-v1 | 2026-12-23 | E37 | như G1, câu mới (`--skip 60`) | 5 | 16/18 khi nguồn có đáp án; 16/20 tính chung | chưa chấm | chưa chấm | 7/15 | 4.443 | 217 | 0 đồng | 129 |
-| **G3-v3** | 2026-12-23 | E37 | **prompt v3 (chọn)**, 400 âm tiết mỗi điều, cùng các câu với G3-v1 | 5 | 16/18; 16/20 | chờ chấm tay | chờ chấm tay | 7/15 | 2.855 | 523 | 0 đồng | 133 |
+| **G3-v3** | 2026-12-23 | E37 | **prompt v3 (chọn)**, 400 âm tiết mỗi điều, cùng các câu với G3-v1 | 5 | 16/18; 16/20 | 2,0 / 2 (Claude chấm) | 1,63 / 2 (Claude chấm) | 7/15 | 2.855 | 523 | 0 đồng | 133 |
 | G4-k3 | 2026-12-24 | E37 | như G3-v3, cùng 20 câu thường | 3 | 17/17 khi nguồn có đáp án; 17/20 tính chung | chưa chấm | chưa chấm | chưa đo | 1.866 | 485 | 0 đồng | 101 |
 | G4-k10 | 2026-12-24 | E37 | như G3-v3, cùng 20 câu thường | 10 | 17/20; 17/20 | chưa chấm | chưa chấm | chưa đo | 5.288 | 591 | 0 đồng | 242 |
 | G5-đảo | 2026-12-24 | E37 | như G3-v3, cùng 20 câu thường, hạng 1 đứng cuối | 5 | 18/18 khi nguồn có đáp án; 18/20 tính chung | chưa chấm | chưa chấm | chưa đo | 2.855 | 470 | 0 đồng | 135 |
@@ -643,7 +644,7 @@ và các điều "Trách nhiệm của…" hoặc "Phạm vi điều chỉnh" gi
   Khi nguồn không có đáp án thì đảo không giúp gì, có thể hơi kém.
 - `eval_generation` mặc định dùng thứ tự đảo; muốn chạy như cũ thì thêm `--order rank`.
 
-### Tổng kết giai đoạn 5 (M3, bản nháp: còn chờ chấm tay)
+### Tổng kết giai đoạn 5 (M3)
 **Cấu hình:** E37, k = 5, prompt v3, hạng 1 đứng cuối, Gemma 4 E4B 4-bit chạy bằng CPU. Số liệu trên 55 ca của G5 và G6 (40 câu thường, 15 câu bỏ đáp án).
 G5 đã được dùng để đề xuất thứ tự đảo nên số của nó hơi lạc quan; G6 là câu mới.
 
@@ -665,7 +666,10 @@ G5 đã được dùng để đề xuất thứ tự đảo nên số của nó 
 - **Hệ quả:** phần dễ hỏng nhất là khi retrieval trượt. Trên dev, 9,5% câu không có đáp án nào trong top 5. Muốn giảm lỗi thì ưu tiên retrieval và bước từ chối, không phải cách viết câu trả lời.
 - **Chi phí và độ trễ:** 0 đồng tiền API; 5–6 GB RAM. Mỗi câu p50 143 giây, p95 239 giây, đọc 2.728 và viết 500 token. Retrieval 0,05 giây. Chậm như vậy thì chưa dùng làm sản phẩm được.
 - **Giới hạn:** nội dung do Claude đọc, một lần, ít câu, chưa có người chấm. Nhóm bỏ đáp án là tình huống nhân tạo. "Dùng được" vẫn gồm vài câu thiếu ý (ví dụ thiếu biện pháp khắc phục hậu quả).
-- **Còn lại:** người chấm 19 câu trong `cham_tay.csv` để kiểm cách đọc của Claude, rồi chốt M3. Kế hoạch ban đầu là 30 câu và LLM-as-judge; không có API key nên chưa có giám khảo LLM.
+- **Điểm theo thang docs/03 (chốt 2026-12-28):** 19 câu trả lời của G3-v3, Claude chấm: bám nguồn 2,0/2 (cả 19 câu đạt 2); đúng câu hỏi 1,63/2 (14 câu đạt 2, 3 câu đạt 1, 2 câu đạt 0).
+  Điểm 2,0 nghĩa là câu trả lời khớp nguồn, không nghĩa là nguồn đúng với câu hỏi.
+- **Bỏ bước người chấm tay:** kế hoạch ban đầu là người chấm 30 câu để kiểm giám khảo. Bước này không làm, nên cách chấm của Claude **chưa được kiểm chứng** và mọi số về nội dung câu trả lời chỉ nên dùng để tham khảo.
+  Phiếu `cham_tay.md` và `cham_tay.csv` vẫn để đó cho ai muốn chấm sau.
 
 ## Giai đoạn 7 — Triển khai
 
@@ -773,7 +777,7 @@ G5 đã được dùng để đề xuất thứ tự đảo nên số của nó 
 - **Phần tăng ở hybrid nhỏ hơn ở dense riêng**, đúng như dự đoán: BM25 đã cứu sẵn nhiều câu mà dense gốc bỏ lỡ, và bước sàng dùng kho thu nhỏ có lợi cho model mới.
 - **Ngưỡng cảnh báo (G8) chọn lại:** điểm trên các câu đã học không dùng được nữa, nên lấy mức gắn cờ 20% trên 289 câu kiểm tra, ra **3,30**. Trên dev: gắn cờ 19,1%, bắt 23/34 câu trượt;
   25% câu bị cờ trượt thật, câu không bị cờ là 2,8%.
-- **Chưa làm:** chưa chạy test cho E39, nên số test trong tổng kết vẫn là của E37. Chưa dò lại trọng số BM25/dense. Các số đo câu trả lời ở M3 cũng đo với E37.
+- **Test:** xem T4. **Chưa làm:** chưa dò lại trọng số BM25/dense. Các số đo câu trả lời ở M3 cũng đo với E37.
 - **Chi phí:** học 42 phút, embed lại khoảng 3 giờ, đều bằng CPU. Model (449 MB) và embedding không nằm trong git; máy chưa có thì app tự dùng E37.
   Tạo lại trên máy khác, sau khi `legal_rag.setup` đã chạy xong: `python -m legal_rag.finetune pairs`, rồi `train --epochs 3`, rồi chạy lại `legal_rag.setup`.
 
@@ -822,3 +826,18 @@ G5 đã được dùng để đề xuất thứ tự đảo nên số của nó 
   Thêm một câu đúng mà mất bốn câu thì không đáng: với pháp luật, trả lời sai nguy hiểm hơn từ chối. Mỗi lần từ chối còn phải chờ lâu hơn. Không chạy kiểm trên câu mới.
 - **Bài học:** đọc từng ca trước khi sửa. Nếu nới giới hạn 4 đoạn theo phỏng đoán ở G9 thì mất vài giờ mà không sửa được câu nào trong 4 câu.
 - **Bước tiếp theo:** ba câu còn lại là do model đọc chưa tốt; muốn hơn thì phải thử model mạnh hơn, không phải thêm mẹo ở prompt.
+
+### T4 — Chạy test cho E39
+- **Quy tắc, ghi trước khi chạy:** E39 đã khóa (chọn trên dev, qua G9 và G10). Chạy test đúng một lần, so R@5 với E37 (T3) bằng cùng kiểm định như trước. Kết quả thế nào cũng báo cáo, không chỉnh lại theo test.
+  Nếu R@5 trên test thấp hơn E37 thì app quay lại E37.
+- **Kết quả (788 câu):**
+
+  | | E37 (T3) | E39 (T4) | p |
+  |---|---|---|---|
+  | R@1 | .662 | **.709** | < .001 |
+  | R@5 | .918 | .926 | .38 |
+  | MRR@10 | .769 | **.801** | < .001 |
+  | Câu trượt top 5 | 64 | 57 | |
+
+- **Giữ E39 theo quy tắc.** Fine-tune chắc chắn xếp đáp án lên cao hơn, nhưng **chưa chứng minh được** là đưa thêm đáp án vào top 5.
+- **Số dev đã lạc quan:** R@5 trên dev tăng 2,3 điểm (p = .049), trên test chỉ còn 0,9. Đây là lý do phải giữ riêng tập test.
