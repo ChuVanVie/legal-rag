@@ -114,3 +114,23 @@ def test_cau_loi_tinh_la_sai():
     s = EG.summarize(rows, "gemma-4-e4b-q4", "none")
     assert (s["n_normal"], s["n_failed"], s["citation_hit"], s["refusal_rate"]) == (2, 2, 0.5, 0.0)
     assert s["false_refusal_when_gold_in_context"] == 0.0
+
+
+def test_kiem_doan_chep_theo_khoan():
+    src = "Điều 1. Xe\n1. Phạt 5 đồng:\na) Xe hỏng còi;\nđ) Xe thừa ghế;\n2. Phạt 9 đồng:\na) Xe sai hầm;\nb) Xe mất biển."
+    ok = lambda q: G.quote_in_source(q, src)  # noqa: E731
+    assert ok("Xe thừa ghế") and ok("Phạt 5 đồng: a) Xe hỏng còi")
+    assert ok("1. Phạt 5 đồng:\n[…]\nd) Xe thừa ghế;")            # sai ký hiệu điểm
+    assert ok("Điều 1. Xe\n2. Phạt 9 đồng:\n[...]\nb) Xe mất biển.")  # nhảy từ tên điều tới khoản 2
+    assert ok("1. Phạt 5 đồng:\na) Xe hỏng còi;\n2. Phạt 9 đồng:\na) Xe sai hầm;")
+    assert not ok("2. Phạt 9 đồng:\n[…]\nd) Xe thừa ghế;")        # mức phạt khoản 2, hành vi khoản 1
+    assert not ok("Phạt 9 đồng: … Xe thừa ghế") and not ok("1. Phạt 6 đồng:\na) Xe hỏng còi;")
+    assert not ok("") and not ok("…") and not ok("đ) ")
+
+
+def test_v3_tu_choi_khi_co_mot_doan_bia():
+    def out(schema):
+        return schema(asked="x", answer="Bị phạt [1].", quotes=[
+            {"source": 1, "text": s, "applies_to": "x", "matches": True} for s in ("đèn đỏ", "bịa")])
+    g = G.generate_v3(G.CachedClient("claude-opus-5-5", FakeAPI(out)), "q", [A, B])
+    assert not g.found and g.answer == G.REFUSAL

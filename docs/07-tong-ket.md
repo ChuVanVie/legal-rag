@@ -54,5 +54,5 @@ Trả lời bằng Gemma 4 E4B 4-bit trên CPU, 55 ca trên dev, đo khi còn d�
 
 1. **Giảm tiếp số câu tìm trượt:** còn 7% câu dev (34/482) không có đáp án nào trong top 5. App cảnh báo được 23 trong 34 câu này.
    Trước đó nên chạy test một lần cho E39 để có số so được với bảng trên.
-2. **Bớt từ chối nhầm:** ở G9, E39 từ chối 4/28 câu dù nguồn có đáp án. Một nguyên nhân đã thấy là model dùng hết 4 đoạn chép cho nguồn không liên quan.
+2. **Bớt từ chối nhầm:** ở G9, E39 từ chối 4/28 câu dù nguồn có đáp án. Một câu do lỗi kiểm đoạn chép, đã sửa; bước kiểm giờ còn chặn được việc ghép mức phạt của khoản này với hành vi của khoản khác. Ba câu do model tự đánh dấu "không khớp"; cho đọc lại thì hại nhiều hơn lợi nên đã bỏ (G10). Muốn hơn nữa cần model mạnh hơn.
 3. **Model nhanh hơn:** GPU hoặc API. Tốc độ hiện tại chỉ hợp để trình diễn với câu đã chạy trước.

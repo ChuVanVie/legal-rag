@@ -798,4 +798,27 @@ G5 đã được dùng để đề xuất thứ tự đảo nên số của nó 
 - **Tìm tốt hơn không tự thành trả lời tốt hơn:** E39 đưa đáp án vào nguồn thêm 2 câu, nhưng model lại từ chối nhầm nhiều hơn 3 câu (trách nhiệm nhà trường, hầm xe khách, hội đồng vắc xin). Nghẽn giờ nằm ở bước đọc.
 - **Cả hai cùng sai:** phạt kiểm định khi không có giấy chứng nhận. Model lấy mức 130–150 triệu của giấy *hết hiệu lực*, mức đúng là 50–75 triệu ở khoản 5.
 - **App:** câu mẫu máy tuốt lúa bị từ chối với E39, nên thay bằng câu về di chúc miệng (cả hai cấu hình đều trả lời đúng ở G9). Đây là đổi câu trình diễn, **chưa** sửa lỗi.
-- **Bước tiếp theo:** sửa giới hạn 4 đoạn chép để model không dùng hết vào nguồn không liên quan; cần ghi quy tắc riêng và kiểm trên câu mới.
+- **Bước tiếp theo:** giảm từ chối nhầm (G10).
+
+### G10 — Giảm từ chối nhầm: sửa bước kiểm đoạn chép, bỏ một ý tưởng
+- **Nguyên nhân thật của 4 câu E39 từ chối nhầm ở G9:** không câu nào do giới hạn 4 đoạn chép như đã đoán (chỉ câu máy tuốt lúa bị vậy). Một câu (hầm xe) chép đúng luật nhưng gõ "de)" thay cho "e)",
+  nên bước kiểm đoạn chép coi là bịa. Ba câu còn lại có chép từ đúng điều luật nhưng model đánh dấu "không khớp".
+- **Bước kiểm đoạn chép có hai lỗi ngược chiều nhau:**
+  - *Báo sai oan:* chép đúng từng chữ nhưng gõ nhầm ký hiệu điểm, hoặc chép tên điều rồi nhảy thẳng tới khoản 2, đều bị coi là bịa.
+  - *Bỏ lọt:* chỉ cần một đoạn hợp lệ là câu trả lời được hiện, kể cả khi có đoạn khác bịa. Câu "xe máy không có bộ phận giảm thanh" có một đoạn ghép mức 300.000–400.000 đồng của khoản 2
+    với hành vi ở khoản 1. Bản sửa đầu tiên (chỉ bỏ qua ký hiệu) đã làm câu này hiện ra với hai mức phạt; đọc lại từng câu bị đổi mới thấy.
+- **Đã sửa:** kiểm theo cấu trúc khoản: từng dòng phải trùng từng chữ (trừ ký hiệu), và hành vi phải thuộc đúng khoản có mức phạt đã chép. Siết quy tắc trả lời: **mọi** đoạn dùng để trả lời đều phải có thật, nếu không thì từ chối.
+- **Tính lại trên các câu đã lưu của prompt v3** (504 đoạn, 8 lần chạy, không gọi lại model): 35 đoạn từ sai thành đúng, 0 đoạn từ đúng thành sai, cả hai lần ghép nhầm mức phạt đều bị bắt.
+  Ba câu đổi kết quả: hai câu từ từ chối thành trả lời đúng văn bản (hầm xe; văn bản về đào tạo khởi sự kinh doanh), một câu từ trả lời thành từ chối dù nội dung đúng (thu hồi tài liệu mật, model chép thiếu hai chữ).
+  Với G9: E39 từ 25 lên 26/30, E37 từ 23 xuống 22/30. Các bảng ở trên giữ số cũ, đo trước khi sửa. Đây là các câu đã dùng để sửa lỗi nên chưa phải số đo độc lập.
+- **Đã thử và bỏ:** khi v3 từ chối thì hỏi lại một lần, chỉ đưa 2 điều hạng cao nhất. Thử trên 17 câu từng bị từ chối (đã đọc, chỉ để thiết kế; Claude đọc). Câu hầm xe đã được sửa bằng code nên không cần hỏi lại. 16 câu còn lại:
+
+  | | Số câu |
+  |---|---|
+  | Từ chối nhầm thành trả lời đúng | 1 (máy tuốt lúa) |
+  | Từ chối thành trả lời lạc đề | 4 (xe thô sơ lấy mức phạt xe máy, hai câu hội đồng vắc xin, trách nhiệm nhà trường) |
+  | Vẫn từ chối | 11 |
+
+  Thêm một câu đúng mà mất bốn câu thì không đáng: với pháp luật, trả lời sai nguy hiểm hơn từ chối. Mỗi lần từ chối còn phải chờ lâu hơn. Không chạy kiểm trên câu mới.
+- **Bài học:** đọc từng ca trước khi sửa. Nếu nới giới hạn 4 đoạn theo phỏng đoán ở G9 thì mất vài giờ mà không sửa được câu nào trong 4 câu.
+- **Bước tiếp theo:** ba câu còn lại là do model đọc chưa tốt; muốn hơn thì phải thử model mạnh hơn, không phải thêm mẹo ở prompt.
