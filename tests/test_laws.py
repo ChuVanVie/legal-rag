@@ -239,3 +239,66 @@ def test_doc_doi_cu_doc_qua_antiword(tmp_path, monkeypatch):
         L.read_file(f)
     docx(tmp_path, "<w:p><w:r><w:t>Điều 1. Mức phạt</w:t></w:r></w:p>").replace(f)  # .docx đặt nhầm đuôi
     assert L.read_file(f)[0] == ["Điều 1. Mức phạt"]
+
+
+def goi_y(text, doc="9/2025/nđ-cp", title="Hiệu lực thi hành", kho=()):
+    corpus = {a.id: a for a in [art("1/2020/nđ-cp", n, "1. Một.\n2. Hai:\na) A;\nb) B.") for n in range(1, 9)] + list(kho)}
+    return L.suggest(L.Law(doc, "2025-01-01", [{"no": "9", "title": f"Điều 9. {title}", "text": text}]), corpus)
+
+
+@pytest.mark.parametrize("text, want", [
+    ("1. Nghị định này thay thế Nghị định số 1/2020/NĐ-CP ngày 01 tháng 01 năm 2020 của Chính phủ.", ["1/2020/nđ-cp"]),
+    ("Nghị định số 1/2020/NĐ-CP hết hiệu lực kể từ ngày Nghị định này có hiệu lực.", ["1/2020/nđ-cp"]),
+    ("2. Bãi bỏ điểm a, điểm b khoản 2 Điều 3, Điều 5 đến Điều 7 Nghị định số 1/2020/NĐ-CP.",
+     ["1/2020/nđ-cp+3.2.a,3.2.b,5-7"]),
+    ("2. Bãi bỏ các quy định sau của Nghị định số 1/2020/NĐ-CP:\na) Điều 4;\nb) Khoản 1 Điều 6.", ["1/2020/nđ-cp+4,6.1"]),
+])
+def test_de_xuat_phan_bi_bai_bo(text, want):
+    s = goi_y(text)
+    assert L.compact(s.replaces) == want and not s.unsure
+    assert L.parse_replaces(want[0]) == s.replaces
+
+
+@pytest.mark.parametrize("text", [
+    "1. Nghị định số 1/2020/NĐ-CP hết hiệu lực kể từ ngày Nghị định này có hiệu lực, trừ Điều 5.",
+    "1. Bãi bỏ Chương II Nghị định số 1/2020/NĐ-CP.",
+    "1. Bãi bỏ quy định về lệ phí tại Điều 3 Nghị định số 1/2020/NĐ-CP.",
+])
+def test_khong_doan_khi_cau_khong_ro(text):
+    s = goi_y(text)
+    assert not s.replaces and len(s.unsure) == 1
+
+
+def test_khong_bo_van_ban_chi_duoc_nhac_ten():
+    s = goi_y("Thông tư này thay thế Thông tư số 5/2019/TT-BCA hướng dẫn Nghị định số 1/2020/NĐ-CP.", doc="9/2025/tt-bca",
+              kho=[art("5/2019/tt-bca", 1, "Một.")])
+    assert s.replaces == ["5/2019/tt-bca"]
+    s = goi_y("Bãi bỏ Thông tư số 5/2019/TT-BCA về đăng ký xe và bãi bỏ Điều 2 Thông tư số 6/2019/TT-BCA.", doc="9/2025/tt-bca",
+              kho=[art("5/2019/tt-bca", 1, "Một."), art("6/2019/tt-bca", 2, "Hai.")])
+    assert s.replaces == ["5/2019/tt-bca", "6/2019/tt-bca+2"]
+    # thông tư không bãi bỏ được nghị định
+    s = goi_y("Bãi bỏ Nghị định số 1/2020/NĐ-CP.", doc="9/2025/tt-bca")
+    assert not s.replaces and s.unsure
+    # quyền bãi bỏ quyết định trong nội dung luật không phải là lời bãi bỏ
+    assert goi_y("Bãi bỏ Nghị định số 1/2020/NĐ-CP.", title="Thẩm quyền của Tòa án").replaces == []
+
+
+def test_cau_sua_doi_va_phan_kho_khong_co():
+    s = goi_y("1. Sửa đổi, bổ sung khoản 1 Điều 3 Nghị định số 1/2020/NĐ-CP như sau: “1. Bãi bỏ Điều 5.”")
+    assert not s.replaces and len(s.amends) == 1
+    s = goi_y("1. Bãi bỏ Điều 3, Điều 99 Nghị định số 1/2020/NĐ-CP.")
+    assert (s.replaces, s.absent) == (["1/2020/nđ-cp+3"], ["1/2020/nđ-cp+99"])
+
+
+def test_cli_dung_de_xuat(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(L, "LAWS_DIR", tmp_path / "laws")
+    monkeypatch.setattr(L.D, "load_corpus", lambda: {f"{OLD}+{n}": art(OLD, n, "1. Cũ.") for n in (5, 6)})
+    monkeypatch.setattr("legal_rag.setup.build_index", lambda: None)
+    f = str(txt(tmp_path))
+    L.main(["add", f])
+    out = capsys.readouterr().out
+    assert "ĐỀ XUẤT: 1 phần" in out and f"=> {OLD}+6" in out and "--replaces auto" in out and not L.load_laws()
+    with pytest.raises(SystemExit):
+        L.main(["add", f, "--save", "--replaces", "none", "--replaces", "auto"])
+    L.main(["add", f, "--save", "--accept-warnings", "--replaces", "auto", "--replaces", f"{OLD}+5"])
+    assert L.load_laws()[0].replaces == [f"{OLD}+5", f"{OLD}+6"]

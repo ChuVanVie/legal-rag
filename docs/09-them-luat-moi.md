@@ -21,12 +21,24 @@ Văn bản chỉ sửa vài điểm thì đọc riêng rất khó hiểu, và ap
 uv run python -m legal_rag.laws add "D:/luat/168.docx"
 ```
 
-Lệnh này **không lưu gì**. Nó in ra số hiệu, ngày hiệu lực, danh sách điều, các câu nói về bãi bỏ hoặc thay thế, và những mục cần xem lại.
+Lệnh này **không lưu gì**. Nó in ra số hiệu, ngày hiệu lực, danh sách điều, **đề xuất phần luật cũ bị thay thế** kèm câu gốc, và những mục cần xem lại.
 Hãy so số điều với bản gốc. Nếu app không đọc được số hiệu hoặc ngày hiệu lực thì thêm `--id 168/2024/nđ-cp` hoặc `--effective 2025-01-01`.
 
 ## 3. Ghi phần luật cũ hết hiệu lực, rồi lưu
 
-Bước này cần người đọc văn bản, thường ở điều "Hiệu lực thi hành" gần cuối. Bỏ qua thì app có thể trả lời theo luật cũ.
+App đọc các câu "bãi bỏ", "thay thế", "hết hiệu lực" rồi đề xuất, bạn đối chiếu với câu gốc in ngay phía trên. Nếu đồng ý:
+
+```bash
+uv run python -m legal_rag.laws add "D:/luat/168.docx" --save --replaces auto
+```
+
+App chỉ đề xuất khi hiểu trọn câu. Ba phần sau bạn vẫn phải tự đọc:
+
+- **KHÔNG TỰ ĐOÁN ĐƯỢC:** câu có ngoại lệ ("trừ Điều 5"), hoặc bỏ cả chương, phụ lục, một nội dung. Cần bỏ gì thì ghi thêm `--replaces "..."` cạnh `auto`.
+- **SỬA nội dung luật cũ:** app không tự sửa chữ trong luật cũ. Nên nhập văn bản hợp nhất nếu có.
+- **Bị một văn bản thứ ba bãi bỏ:** đọc file này thì không thể biết, phải tra tình trạng hiệu lực trên vbpl.vn.
+
+Muốn tự ghi thì làm như sau. Ghi thiếu thì app có thể trả lời theo luật cũ.
 
 ```bash
 uv run python -m legal_rag.laws add "D:/luat/168.docx" --save --replaces "100/2019/nđ-cp+5-11,12.1,12.2.c"
@@ -41,6 +53,7 @@ Ví dụ trên chỉ minh hoạ cách ghi, **không phải** danh sách đầy �
 | `100/2019/nđ-cp+5-11` | Điều 5 đến Điều 11 |
 | `100/2019/nđ-cp+12.1` | Khoản 1 Điều 12 |
 | `100/2019/nđ-cp+12.2.c` | Điểm c khoản 2 Điều 12 |
+| `auto` | Dùng các phần app đề xuất |
 | `none` | Không thay thế gì trong kho |
 
 - Có thể dùng `--replaces` nhiều lần cho nhiều văn bản. Ghi nhầm điều không tồn tại thì app báo lỗi và không lưu.
@@ -73,6 +86,9 @@ Nghị định 168/2024/NĐ-CP, bản `.doc` từ vbpl.vn: tách đủ 55 điề
 - "Xe máy không đội mũ bảo hiểm" trả lời đúng mức mới, 400.000–600.000 đồng, cho cả người lái và người ngồi sau.
 - "Ô tô vượt đèn đỏ" bị từ chối và có cảnh báo: luật viết là "không chấp hành hiệu lệnh của đèn tín hiệu giao thông" nên tìm trượt.
 - Hỏi về nồng độ cồn khi lái ô tô thì điều đứng đầu là của Nghị định 142/2017 (hàng hải), không phải Nghị định 168.
+
+Phần đề xuất cho Nghị định 168 khớp hoàn toàn với danh sách 185 mục lập riêng trước đó: 180 mục có trong kho, 5 mục không có. Chạy thử trên 3.266 văn bản của kho gốc, app đề xuất
+từ 1.077 câu. Đọc ngẫu nhiên vài chục văn bản thì các lỗi tìm thấy đã được sửa, nhưng chưa có số đo độ chính xác, nên vẫn cần người đối chiếu.
 
 Khi nhập nghị định này, nhớ kiểm tra tình trạng mới nhất: theo Công báo và báo chí, Nghị định 238/2026 sửa đổi nó từ 15/8/2026, và Nghị định 81/2026 bãi bỏ toàn bộ Nghị định 100/2019 từ 15/5/2026.
 
