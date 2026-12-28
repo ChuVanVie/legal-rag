@@ -822,3 +822,7 @@ G5 đã được dùng để đề xuất thứ tự đảo nên số của nó 
   Thêm một câu đúng mà mất bốn câu thì không đáng: với pháp luật, trả lời sai nguy hiểm hơn từ chối. Mỗi lần từ chối còn phải chờ lâu hơn. Không chạy kiểm trên câu mới.
 - **Bài học:** đọc từng ca trước khi sửa. Nếu nới giới hạn 4 đoạn theo phỏng đoán ở G9 thì mất vài giờ mà không sửa được câu nào trong 4 câu.
 - **Bước tiếp theo:** ba câu còn lại là do model đọc chưa tốt; muốn hơn thì phải thử model mạnh hơn, không phải thêm mẹo ở prompt.
+
+### T4 — Chạy test cho E39
+- **Quy tắc, ghi trước khi chạy:** E39 đã khóa (chọn trên dev, qua G9 và G10). Chạy test đúng một lần, so R@5 với E37 (T3) bằng cùng kiểm định như trước. Kết quả thế nào cũng báo cáo, không chỉnh lại theo test.
+  Nếu R@5 trên test thấp hơn E37 thì app quay lại E37.
