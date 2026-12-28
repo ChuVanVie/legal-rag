@@ -31,7 +31,7 @@ from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from legal_rag import data as D
-from legal_rag import trace
+from legal_rag import laws, trace
 from legal_rag.chunking import doc_label
 from legal_rag.generate import SYSTEM_V3, AnswerV3, CachedClient, build_prompt, fit_diem, generate_v3
 from legal_rag.local_llm import LocalAPI
@@ -119,8 +119,8 @@ class Assistant:
             for c in cfg.retriever.components:
                 if c.type == "dense":
                     c.backend = "qdrant"
-        corpus = D.load_corpus(drop_aliases=cfg.drop_aliases)
-        return cls(corpus, build_retriever(cfg, corpus))
+        corpus, groups = laws.active(D.load_corpus(drop_aliases=cfg.drop_aliases))  # kho gốc và luật thêm sau
+        return cls(corpus, build_retriever(cfg, corpus, groups))
 
     def _article(self, aid: str) -> dict:
         a = self.corpus[aid]

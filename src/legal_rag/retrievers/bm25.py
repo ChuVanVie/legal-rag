@@ -43,13 +43,21 @@ class BM25Retriever:
         strip_query: bool = False,
         chunks: list | None = None,
         chunk_tag: str = "",
+        keep: set[str] | None = None,
+        extra: list[tuple[list, str, set[str]]] = (),
     ):
-        """chunks: nếu có thì index từng chunk, rồi quy kết quả về điều luật cha (MaxP)."""
+        """chunks: nếu có thì index từng chunk, rồi quy kết quả về điều luật cha (MaxP).
+
+        keep: chỉ index chunk của các điều này. extra: các nhóm (chunks, tag, keep) thêm vào, mỗi nhóm có cache riêng.
+        """
         self.tokenize = T.TOKENIZERS[tokenizer]
         self.strip_query = strip_query
         self.chunked = chunks is not None
         if self.chunked:
-            docs = T.tokenize_texts(tokenizer, {c.id: c.text for c in chunks}, f"{tokenizer}__{chunk_tag}")
+            docs = {}
+            for cs, tag, kept in [(chunks, chunk_tag, keep), *extra]:
+                toks = T.tokenize_texts(tokenizer, {c.id: c.text for c in cs}, f"{tokenizer}__{tag}")
+                docs |= {c.id: toks[c.id] for c in cs if kept is None or c.article_id in kept}
         else:
             docs = T.tokenize_corpus(tokenizer, corpus)
         self.stopwords = T.stopwords_by_df(docs, stopword_df) if stopword_df else set()

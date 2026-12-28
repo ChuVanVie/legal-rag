@@ -60,17 +60,20 @@ def wait_indexed(qc: QdrantClient, name: str, timeout: float = 600) -> None:
 
 class QdrantRetriever:
     def __init__(self, corpus: dict[str, D.Article], model_name: str, chunk_tag: str, max_len: int = 512,
-                 exact: bool = True, qc: QdrantClient | None = None):
-        """exact=True: vét cạn, cùng kết quả với DenseRetriever. False: HNSW, gần đúng."""
+                 exact: bool = True, qc: QdrantClient | None = None, keep: set[str] | None = None, extra=None):
+        """exact=True: vét cạn, cùng kết quả với DenseRetriever. False: HNSW, gần đúng.
+
+        keep: chỉ trả về các điều này. extra: DenseRetriever của luật thêm sau, ít nên để trong RAM.
+        """
         self.qc = qc or client()
         self.name = collection_name(model_name, chunk_tag, max_len)
         if not self.qc.collection_exists(self.name):
             raise FileNotFoundError(f"Qdrant chưa có {self.name}: chạy python -m legal_rag.setup")
         self.n_units = self.qc.count(self.name, exact=True).count
-        self.corpus = corpus
+        self.keep, self.extra = corpus.keys() if keep is None else keep, extra
         self.params = M.SearchParams(exact=exact)
         self.q_prefix, _ = prefixes(model_name)
-        self.model = load_model(model_name, max_len)
+        self.model = extra.model if extra else load_model(model_name, max_len)
 
     def _one(self, vector: np.ndarray, k: int) -> list[tuple[str, float]]:
         limit = k * OVERFETCH
@@ -79,7 +82,7 @@ class QdrantRetriever:
                                           search_params=self.params).points
             best: dict[str, float] = {}
             for p in points:  # đã xếp giảm dần, nên lần đầu gặp là điểm cao nhất
-                if (aid := p.payload["article_id"]) in self.corpus:
+                if (aid := p.payload["article_id"]) in self.keep:
                     best.setdefault(aid, p.score)
             if len(best) >= k or len(points) < limit:
                 return list(best.items())[:k]
@@ -88,7 +91,10 @@ class QdrantRetriever:
     def search_many(self, queries: list[str], k: int) -> list[list[tuple[str, float]]]:
         emb = self.model.encode([self.q_prefix + q for q in queries], batch_size=64,
                                 normalize_embeddings=True, convert_to_numpy=True, show_progress_bar=False)
-        return [self._one(v, k) for v in emb]
+        out = [self._one(v, k) for v in emb]
+        if self.extra:  # hai bên không có điều nào chung
+            out = [sorted(a + b, key=lambda x: -x[1])[:k] for a, b in zip(out, self.extra.search_vectors(emb, k))]
+        return out
 
     def search(self, query: str, k: int) -> list[tuple[str, float]]:
         return self.search_many([query], k)[0]

@@ -146,14 +146,21 @@ def build_chunk_embeddings(model_name: str, chunks: list, tag: str, max_len: int
 
 class DenseRetriever:
     def __init__(self, corpus: dict[str, D.Article], model_name: str, mode: str = "truncate",
-                 max_len: int = 512, backend: str = "numpy", chunk_tag: str | None = None):
+                 max_len: int = 512, backend: str = "numpy", chunk_tag: str | None = None,
+                 keep: set[str] | None = None, extra: list[tuple[str, set[str]]] = ()):
+        """keep: chỉ dùng vector của các điều này. extra: các nhóm (chunk_tag, keep) ghép thêm."""
         out = EMB_DIR / _slug(model_name)
         if chunk_tag:
-            f = out / f"chunks_{chunk_tag}_{max_len}.npy"
-            if not f.exists():
-                raise FileNotFoundError(f"chưa có {f.name}: chạy python -m legal_rag.retrievers.dense <model> --chunks <config>")
-            emb = np.load(f)
-            owners = json.loads(f.with_suffix(".ids.json").read_text(encoding="utf-8"))
+            embs, owners = [], []
+            for tag, kept in [(chunk_tag, keep), *extra]:
+                f = out / f"chunks_{tag}_{max_len}.npy"
+                if not f.exists():
+                    raise FileNotFoundError(f"chưa có {f.name}: chạy python -m legal_rag.setup, "
+                                            "hoặc python -m legal_rag.retrievers.dense <model> --chunks <config>")
+                embs.append(np.load(f))
+                own = json.loads(f.with_suffix(".ids.json").read_text(encoding="utf-8"))
+                owners += [o if kept is None or o in kept else None for o in own]  # None: bị lọc ở dưới
+            emb = np.concatenate(embs) if len(embs) > 1 else embs[0]
         else:
             emb, owners = self._load_articles(out, model_name, mode, max_len)
 
@@ -200,7 +207,9 @@ class DenseRetriever:
         return np.maximum.reduceat(unit_scores, self.starts, axis=1)
 
     def search_many(self, queries: list[str], k: int) -> list[list[tuple[str, float]]]:
-        q_emb = self.encode_queries(queries)
+        return self.search_vectors(self.encode_queries(queries), k)
+
+    def search_vectors(self, q_emb: np.ndarray, k: int) -> list[list[tuple[str, float]]]:
         if self.backend == "faiss":
             return self._search_faiss(q_emb, k)
         out = []

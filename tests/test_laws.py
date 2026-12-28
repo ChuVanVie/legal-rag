@@ -1,0 +1,211 @@
+import datetime as dt
+import json
+import zipfile
+
+import numpy as np
+import pytest
+from qdrant_client import QdrantClient
+
+from legal_rag import laws as L
+from legal_rag import text as T
+from legal_rag.chunking import chunk_corpus, chunk_tag, parse
+from legal_rag.data import Article
+from legal_rag.retrievers import dense as DN
+from legal_rag.retrievers import qdrant as Q
+from legal_rag.retrievers.bm25 import BM25Retriever
+
+TEXT = """CHÍNH PHỦ
+Số: 168/2024/NĐ-CP
+NGHỊ ĐỊNH
+Căn cứ Luật Xử lý vi phạm hành chính;
+Chương I
+QUY ĐỊNH CHUNG
+Điều 1. Phạm vi điều chỉnh
+Nghị định này quy định về xử phạt.
+Chương II
+HÀNH VI VI PHẠM
+Mục 1. QUY TẮC GIAO THÔNG
+Điều 2. Xử phạt người đi xe máy
+1. Phạt tiền từ 400.000 đồng đối với hành vi quy định tại
+Điều 5. của Luật khác:
+a) Không đội mũ bảo hiểm;
+b) Chở quá số người.
+2. Phạt tiền từ 600.000 đồng khi tái phạm.
+Điều 3. Hiệu lực thi hành
+1. Nghị định này có hiệu lực thi hành từ ngày 01 tháng 01 năm 2025.
+2. Bãi bỏ Điều 6 Nghị định số 100/2019/NĐ-CP.
+Nơi nhận:
+- Văn phòng Chính phủ;"""
+
+
+def art(doc, no, text, title="Xe máy"):
+    return Article(f"{doc}+{no}", doc, str(no), f"Điều {no}. {title}", text)
+
+
+OLD = "100/2019/nđ-cp"
+BASE = {a.id: a for a in [
+    art(OLD, 5, "1. Phạt ô tô vượt đèn đỏ.\n2. Phạt ô tô quá tốc độ."),
+    art(OLD, 6, "1. Phạt không đội mũ bảo hiểm 200.000 đồng."),
+    art(OLD, 12, "1. Phạt chiếm lòng đường.\n2. Phạt các hành vi sau:\na) Đổ rác ra đường;\nb) Phơi thóc trên đường.\n3. Phạt bày bán hàng."),
+]}
+DAY = dt.date(2025, 6, 1)
+
+
+def law(replaces=(), doc="168/2024/nđ-cp", effective="2025-01-01", text="1. Phạt không đội mũ bảo hiểm 400.000 đồng."):
+    return L.Law(doc, effective, [{"no": "7", "title": "Điều 7. Xe máy", "text": text}], [t for r in replaces for t in L.parse_replaces(r)])
+
+
+def txt(tmp_path, text=TEXT):
+    f = tmp_path / "luat.txt"
+    f.write_text(text, encoding="utf-8")
+    return f
+
+
+def docx(tmp_path, body):
+    f = tmp_path / "luat.docx"
+    ns = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+    with zipfile.ZipFile(f, "w") as z:
+        z.writestr("word/document.xml", f"<w:document {ns}><w:body>{body}</w:body></w:document>")
+    return f
+
+
+def test_tach_dieu_bo_chuong_va_noi_nhan(tmp_path):
+    x, warn = L.draft(txt(tmp_path))
+    assert (x.doc_id, x.effective) == ("168/2024/nđ-cp", "2025-01-01")
+    assert [a["title"] for a in x.articles] == ["Điều 1. Phạm vi điều chỉnh", "Điều 2. Xử phạt người đi xe máy", "Điều 3. Hiệu lực thi hành"]
+    assert x.articles[0]["text"] == "Nghị định này quy định về xử phạt."
+    assert "Điều 5. của Luật khác" in x.articles[1]["text"] and len(parse(x.articles[1]["text"])[1]) == 2
+    assert x.articles[2]["text"].endswith("100/2019/NĐ-CP.")
+    assert len(warn) == 1 and "Điều 5." in warn[0]  # nhắc xem lại, vì cũng có thể là thiếu Điều 3, 4
+
+
+def test_canh_bao_thieu_khoan_ngoai_le_va_du_thao(tmp_path):
+    t = TEXT.replace("2. Phạt tiền từ 600", "3. Phạt tiền từ 600").replace("năm 2025.", "năm 2025, trừ khoản 2.").replace("NGHỊ ĐỊNH\n", "DỰ THẢO 2\n")
+    warn = " ".join(L.draft(txt(tmp_path, t))[1])
+    assert "không thấy khoản 2" in warn and "hiệu lực vào ngày khác" in warn and "DỰ THẢO" in warn
+
+
+def test_file_khong_dung_duoc(tmp_path):
+    for name, content, msg in [("a.doc", b"x", "đời cũ"), ("a.txt", "Điều".encode("utf-16-le"), "UTF-8|dấu"), ("a.png", b"x", "không hỗ trợ"),
+                               ("b.txt", b"Dieu 1. Khong co dau tieng Viet nao ca", "dấu"), ("a.docx", b"x", "hợp lệ")]:
+        (tmp_path / name).write_bytes(content)
+        with pytest.raises(L.LawError, match=msg):
+            L.read_file(tmp_path / name)
+
+
+def test_docx_bo_chu_an_va_bao_danh_so_tu_dong(tmp_path):
+    p = lambda x, pr="": f"<w:p>{pr}<w:r><w:t>{x}</w:t></w:r></w:p>"  # noqa: E731
+    body = (p("Điều 1. Mức phạt") + "<w:p><w:r><w:instrText>HYPERLINK x</w:instrText></w:r><w:del><w:r><w:t>cũ</w:t></w:r></w:del>"
+            "<w:ins><w:r><w:t>Phạt tiền</w:t></w:r></w:ins></w:p>"
+            f"<w:tbl><w:tr><w:tc>{p('Lỗi')}</w:tc><w:tc>{p('Mức phạt')}</w:tc></w:tr></w:tbl>")
+    lines, warn = L.read_file(docx(tmp_path, body))
+    assert lines == ["Điều 1. Mức phạt", "Phạt tiền", "Lỗi | Mức phạt"] and not warn
+    num = '<w:pPr><w:numPr><w:numId w:val="3"/></w:numPr></w:pPr>'
+    assert "đánh số tự động" in L.read_file(docx(tmp_path, body + p("Phạt nặng hơn", num)))[1][0]
+
+
+def test_pdf_noi_dong_va_bo_so_trang():
+    pages = [["Điều 1. Xử phạt người điều khiển xe", "máy", "1. Phạt tiền từ 400.000 đồng đến", "600.000 đồng;"],
+             ["2", "a) Không đội mũ.", "2. Phạt nặng hơn", "khi tái phạm."], ["3", "Người vi phạm còn bị tước giấy phép."]]
+    assert L._reflow(pages) == ["Điều 1. Xử phạt người điều khiển xe máy", "1. Phạt tiền từ 400.000 đồng đến 600.000 đồng;", "a) Không đội mũ.",
+                               "2. Phạt nặng hơn khi tái phạm.", "Người vi phạm còn bị tước giấy phép."]
+
+
+def test_cach_ghi_replaces():
+    assert L.parse_replaces("100/2019/NĐ-CP+5-7, 12.1,12.2.c") == [f"{OLD}+{x}" for x in ("5", "6", "7", "12.1", "12.2.c")]
+    assert L.parse_replaces("100/2019/nđ-cp") == [OLD]
+    with pytest.raises(L.LawError):
+        L.parse_replaces("100/2019/nđ-cp+khoản 1")
+
+
+def test_bo_phan_het_hieu_luc():
+    corpus, groups = L.active(BASE, DAY, [law([f"{OLD}+6,12.1,12.2.a"])])
+    assert f"{OLD}+6" not in corpus and "168/2024/nđ-cp+7" in corpus
+    text = corpus[f"{OLD}+12"].text
+    assert "lòng đường" not in text and "Đổ rác" not in text and "Phơi thóc" in text
+    assert [k.number for k in parse(text)[1]] == [1, 2, 3]  # số khoản còn nguyên
+    assert [g.keep for g in groups] == [{f"{OLD}+5"}, {"168/2024/nđ-cp+7"}, {f"{OLD}+12"}]
+    assert groups[0].articles is BASE and "lòng đường" in BASE[f"{OLD}+12"].text  # kho gốc không đổi
+    assert L.active(BASE, dt.date(2024, 12, 31), [law([OLD])])[0] == BASE  # chưa tới ngày hiệu lực
+
+
+def test_luat_moi_lai_bi_thay():
+    newer = law(["168/2024/nđ-cp"], doc="1/2025/nđ-cp", effective="2025-05-01")
+    corpus, groups = L.active(BASE, DAY, [law(), newer])
+    assert "168/2024/nđ-cp+7" not in corpus and "1/2025/nđ-cp+7" in corpus and not groups[1].keep
+
+
+def test_kiem_truoc_khi_luu(tmp_path, monkeypatch):
+    monkeypatch.setattr(L, "LAWS_DIR", tmp_path)
+    L.check(law([f"{OLD}+6"]), BASE)
+    for bad, msg in [(law([f"{OLD}+99,12.9,12.2.đ"]), r"\+99.*12\.9.*12\.2\.đ"), (law(doc=OLD), "có sẵn")]:
+        with pytest.raises(L.LawError, match=msg):
+            L.check(bad, BASE)
+    x = law()
+    x.path.write_text(json.dumps(x.__dict__), encoding="utf-8")
+    assert L.load_laws() == [x]
+    with pytest.raises(L.LawError, match="đã được thêm"):
+        L.check(law(), BASE)
+
+
+def test_cli_khong_luu_khi_chua_ro(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(L, "LAWS_DIR", tmp_path / "laws")
+    monkeypatch.setattr(L.D, "load_corpus", lambda: BASE)
+    monkeypatch.setattr("legal_rag.setup.build_index", lambda: print("INDEX"))
+    f = str(txt(tmp_path))
+    L.main(["add", f])
+    assert "chưa lưu" in capsys.readouterr().out
+    for extra, msg in [([], "--replaces"), (["--replaces", "none"], "CẦN XEM LẠI")]:
+        with pytest.raises(SystemExit, match=msg):
+            L.main(["add", f, "--save", *extra])
+    assert not L.load_laws()
+    L.main(["add", f, "--save", "--accept-warnings", "--replaces", f"{OLD}+6"])
+    assert "INDEX" in capsys.readouterr().out and L.load_laws()[0].replaces == [f"{OLD}+6"]
+    L.main(["remove", "168/2024/NĐ-CP"])
+    assert not L.load_laws()
+
+
+def test_tim_thay_luat_moi_khong_thay_luat_cu(tmp_path, monkeypatch):
+    """BM25, numpy và Qdrant cùng dùng luật mới, và kho gốc không phải embed lại."""
+    calls = []
+
+    class Fake:
+        def encode(self, texts, **kw):
+            calls.append(len(texts))
+            return np.array([[1.0, 0.0] if "bảo hiểm" in t else [0.6, 0.8] for t in texts], dtype=np.float32)
+
+    monkeypatch.setattr(T, "TOKENS_DIR", tmp_path)
+    for mod in (DN, Q):
+        monkeypatch.setattr(mod, "EMB_DIR", tmp_path)
+        monkeypatch.setattr(mod, "load_model", lambda *a: Fake())
+
+    def index(groups):
+        parts = []
+        for g in groups:
+            ch = chunk_corpus(g.articles, strategy="khoan")
+            tag = chunk_tag(ch, "khoan", "title")
+            DN.build_chunk_embeddings("m", ch, tag)
+            parts.append((ch, tag, g.keep))
+        return parts
+
+    index(L.active(BASE, DAY, [])[1])
+    calls.clear()
+    corpus, groups = L.active(BASE, DAY, [law([f"{OLD}+6,12.1"])])
+    parts = index(groups)
+    assert calls == [1, 3]  # chỉ khoản mới và điều bị bỏ một phần
+
+    (ch, tag, keep), *extra = parts
+    q, new = "không đội mũ bảo hiểm", "168/2024/nđ-cp+7"
+    bm = BM25Retriever(corpus, tokenizer="syllable", chunks=ch, chunk_tag=tag, keep=keep, extra=extra)
+    assert bm.search(q, 5)[0][0] == new and f"{OLD}+6" not in dict(bm.search(q, 5))
+    assert not bm.search("chiếm lòng", 5)  # khoản đã bỏ
+    ex = [(t, k) for _, t, k in extra]
+    dense = DN.DenseRetriever(corpus, "m", chunk_tag=tag, keep=keep, extra=ex)
+    want = dense.search(q, 5)
+    assert want[0] == (new, 1.0) and {d for d, _ in want} == set(corpus)
+
+    qc = QdrantClient(":memory:")
+    Q.upload(qc, "m", tag)
+    small = DN.DenseRetriever(corpus, "m", chunk_tag=ex[0][0], keep=ex[0][1], extra=ex[1:])
+    got = Q.QdrantRetriever(corpus, "m", tag, qc=qc, keep=keep, extra=small).search(q, 5)
+    assert dict(got) == pytest.approx(dict(want)) and got[0][0] == new

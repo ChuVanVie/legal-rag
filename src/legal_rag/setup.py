@@ -16,6 +16,7 @@ import time
 from huggingface_hub import hf_hub_download, snapshot_download
 
 from legal_rag import data as D
+from legal_rag import laws
 from legal_rag import text as T
 from legal_rag.app import MODEL, RETRIEVAL
 from legal_rag.experiment import load_config, make_chunks
@@ -57,6 +58,28 @@ def wait_qdrant(qc, timeout: float = 60) -> None:
             time.sleep(1)
 
 
+def build_index() -> None:
+    """Tách từ và embed kho gốc cùng các văn bản trong data/laws/. Nhóm nào có rồi thì bỏ qua."""
+    cfg = load_config(RETRIEVAL)
+    _, groups = laws.active(D.load_corpus(drop_aliases=cfg.drop_aliases))
+    for i, g in enumerate(groups):
+        chunks, tag = make_chunks(cfg.chunking, g.articles)
+        name = "kho gốc" if i == 0 else "luật thêm sau"
+        for c in cfg.retriever.components:
+            if c.type == "bm25":
+                step(f"tách từ cho BM25, {name}" + (" (vài phút nếu là lần đầu)" if i == 0 else ""))
+                T.tokenize_texts(c.tokenizer, {x.id: x.text for x in chunks}, f"{c.tokenizer}__{tag}")
+                continue
+            step(f"embedding cho {len(chunks)} khoản, {name}" + (" (vài giờ nếu là lần đầu)" if i == 0 else ""))
+            build_chunk_embeddings(c.model, chunks, tag, c.max_len)
+            if i == 0 and os.environ.get("QDRANT_URL"):  # luật thêm sau ít, app giữ trong RAM
+                from legal_rag.retrievers import qdrant as Q
+                qc = Q.client()
+                wait_qdrant(qc)
+                step("nạp vector vào Qdrant")
+                Q.upload(qc, c.model, tag, c.max_len)
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--model", action="store_true", help="tải cả file Gemma")
@@ -65,21 +88,7 @@ def main() -> None:
     fetch_data()
     if a.model:
         fetch_model()
-    cfg = load_config(RETRIEVAL)
-    chunks, tag = make_chunks(cfg.chunking, D.load_corpus(drop_aliases=cfg.drop_aliases))
-    for c in cfg.retriever.components:
-        if c.type == "bm25":
-            step("tách từ cho BM25 (vài phút nếu là lần đầu)")
-            T.tokenize_texts(c.tokenizer, {x.id: x.text for x in chunks}, f"{c.tokenizer}__{tag}")
-        else:
-            step(f"embedding cho {len(chunks)} khoản (vài giờ nếu là lần đầu)")
-            build_chunk_embeddings(c.model, chunks, tag, c.max_len)
-            if os.environ.get("QDRANT_URL"):
-                from legal_rag.retrievers import qdrant as Q
-                qc = Q.client()
-                wait_qdrant(qc)
-                step("nạp vector vào Qdrant")
-                Q.upload(qc, c.model, tag, c.max_len)
+    build_index()
     step("xong")
 
 
