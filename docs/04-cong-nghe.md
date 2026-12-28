@@ -90,7 +90,7 @@ Tự viết module chunking (theo khoản, theo cửa sổ token). Tách khoản
 
 **Cập nhật 2026-12-22:** dự án chạy bằng model miễn phí trên máy thay vì Claude API. Đường gọi Claude vẫn giữ trong code
 nhưng không dùng (phải bật `--yes-spend`). Chưa có giám khảo LLM: để Gemma tự chấm câu trả lời của chính nó thì không đáng tin,
-nên độ bám nguồn được chấm tay (`legal_rag.judge_check`).
+nên nội dung câu trả lời do Claude đọc và chấm, chưa có người kiểm lại (phiếu chấm: `legal_rag.judge_check`).
 
 Xác thực khi dùng Claude API trên máy cá nhân: chạy `ant auth login` (đăng nhập bằng
 trình duyệt vào Claude Console), hoặc đặt biến môi trường `ANTHROPIC_API_KEY`.
